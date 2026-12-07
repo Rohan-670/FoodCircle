@@ -77,6 +77,20 @@ export function ProfileSettingsPage() {
 
   const handleSave = (e) => {
     e.preventDefault();
+    try {
+      const updatedUser = {
+        ...(user || {}),
+        role: selectedRole,
+        fullName: profile.fullName,
+        email: profile.email,
+        phone: profile.phone,
+        organizationName: profile.organization,
+        address: profile.address,
+      };
+      localStorage.setItem('foodcircle_session', JSON.stringify(updatedUser));
+    } catch {
+      // ignore storage errors
+    }
     setFeedback('Settings and profile details saved successfully.');
     setTimeout(() => setFeedback(''), 4000);
   };

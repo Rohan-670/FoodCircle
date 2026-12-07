@@ -17,10 +17,14 @@ export function DonationListingPage({ onNavigate }) {
   const [urgency, setUrgency] = useState('ALL');
 
   useEffect(() => {
-    setDonations(getStoredDonations());
-    const handleStorage = () => setDonations(getStoredDonations());
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
+    const sync = () => setDonations(getStoredDonations());
+    sync();
+    window.addEventListener('fc-store-updated', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('fc-store-updated', sync);
+      window.removeEventListener('storage', sync);
+    };
   }, []);
 
   const filtered = useMemo(() => {

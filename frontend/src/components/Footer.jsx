@@ -43,12 +43,12 @@ export function Footer({ onNavigate }) {
               </li>
               <li>
                 <button type="button" onClick={() => handleNav('volunteer-dashboard')}>
-                  Volunteer &amp; Tracking
+                  Volunteer &amp; Live Map
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => handleNav('impact-dashboard')}>
-                  Impact Dashboard
+                <button type="button" onClick={() => handleNav('leaderboard')}>
+                  Donor Leaderboard
                 </button>
               </li>
             </ul>

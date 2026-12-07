@@ -25,8 +25,11 @@ const envSchema = z.object({
     .string()
     .min(1, 'DATABASE_URL is required')
     .refine(
-      (val) => val.startsWith('postgresql://') || val.startsWith('postgres://'),
-      'DATABASE_URL must be a valid PostgreSQL connection string'
+      (val) =>
+        val.startsWith('postgresql://') ||
+        val.startsWith('postgres://') ||
+        val.startsWith('file:'),
+      'DATABASE_URL must be a valid PostgreSQL or SQLite connection string'
     ),
   JWT_SECRET: z
     .string()

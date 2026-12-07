@@ -5,20 +5,28 @@ import {
   MOCK_VERIFIED_FOOD_BANKS,
   MOCK_IMPACT_METRICS,
 } from '../data/mockData';
-import { getStoredDonations } from '../data/store';
+import { getStoredDonations, getDonorLeaderboard } from '../data/store';
 
 export function LandingPage({ onNavigate }) {
   const [donations, setDonations] = useState(getStoredDonations());
+  const [topDonors, setTopDonors] = useState(() => getDonorLeaderboard('ALL').slice(0, 3));
   const [selectedHub, setSelectedHub] = useState('blr-central');
   const [selectedRadius, setSelectedRadius] = useState('5 km');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [expandedFaq, setExpandedFaq] = useState(null);
 
   useEffect(() => {
-    setDonations(getStoredDonations());
-    const handleStorage = () => setDonations(getStoredDonations());
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
+    const sync = () => {
+      setDonations(getStoredDonations());
+      setTopDonors(getDonorLeaderboard('ALL').slice(0, 3));
+    };
+    sync();
+    window.addEventListener('fc-store-updated', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('fc-store-updated', sync);
+      window.removeEventListener('storage', sync);
+    };
   }, []);
 
   const featured = donations[0] || {
@@ -88,15 +96,15 @@ export function LandingPage({ onNavigate }) {
                 className="btn-pill"
                 onClick={() => onNavigate('volunteer-dashboard')}
               >
-                Volunteer
+                Live Map
               </Button>
               <Button
                 variant="ghost"
                 size="lg"
                 className="btn-pill"
-                onClick={() => onNavigate('impact-dashboard')}
+                onClick={() => onNavigate('leaderboard')}
               >
-                Impact Dashboard
+                Leaderboard
               </Button>
             </div>
           </div>
@@ -670,6 +678,46 @@ export function LandingPage({ onNavigate }) {
           <div style={{ fontSize: '0.88rem', color: 'var(--text-primary)', flex: 1 }}>
             <strong>AI organizes information but cannot certify food safety.</strong> Proper thermal handling, hygiene standards, and physical human inspection remain essential at every collection and distribution point.
           </div>
+        </div>
+      </section>
+
+      {/* Top Food Rescue Donors Leaderboard Preview */}
+      <section style={{ marginBottom: '3rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
+          <div>
+            <span className="page-eyebrow">Community Leaders</span>
+            <h2 style={{ fontSize: '1.75rem' }}>Top Surplus Food Donors</h2>
+          </div>
+          <Button variant="secondary" size="sm" onClick={() => onNavigate('leaderboard')}>
+            View Full Leaderboard →
+          </Button>
+        </div>
+
+        <div className="grid-3">
+          {topDonors.map((donor) => (
+            <div
+              key={donor.donorName}
+              className="ui-card fc-hover-lift"
+              style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--color-saffron)' }}>
+                  #{donor.rank} {donor.rank === 1 ? '🥇' : donor.rank === 2 ? '🥈' : '🥉'}
+                </span>
+                <Badge tone="mint">{donor.badge}</Badge>
+              </div>
+              <div>
+                <h3 style={{ fontSize: '1.1rem', marginBottom: '0.15rem' }}>{donor.donorName}</h3>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                  {donor.donorType} • {donor.city}
+                </div>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border-color)', paddingTop: '0.6rem', fontSize: '0.86rem' }}>
+                <span><strong style={{ color: 'var(--color-forest)' }}>{donor.totalServings.toLocaleString()}</strong> servings</span>
+                <span><strong>{donor.totalKg.toLocaleString()} kg</strong> rescued</span>
+              </div>
+            </div>
+          ))}
         </div>
       </section>
 

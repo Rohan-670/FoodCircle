@@ -1,29 +1,45 @@
 import React, { useState, useEffect } from 'react';
 import DashboardLayout from '../layouts/DashboardLayout';
 import { Card, Badge, Button } from '../components/ui';
-import { MOCK_NGO_RECOMMENDATIONS } from '../data/mockData';
+import { useAuth } from '../context/AuthContext';
 import {
-  getStoredDonations,
+  getDynamicNgoRecommendations,
   addStoredRequest,
   getStoredRequests,
+  getStoredDeliveries,
   updateStoredDonationStatus,
 } from '../data/store';
 
 export function NgoDashboardPage({ onNavigate }) {
+  const { user } = useAuth();
+  const ngoOrg = user?.role === 'NGO' && user?.organizationName ? user.organizationName : 'Mercy Community Kitchen & Shelter';
   const [section, setSection] = useState('recommended');
-  const [recommendations, setRecommendations] = useState(MOCK_NGO_RECOMMENDATIONS);
+  const [recommendations, setRecommendations] = useState([]);
   const [myRequests, setMyRequests] = useState([]);
+  const [deliveries, setDeliveries] = useState([]);
   const [feedback, setFeedback] = useState('');
 
   useEffect(() => {
-    setMyRequests(getStoredRequests());
+    const sync = () => {
+      setRecommendations(getDynamicNgoRecommendations());
+      setMyRequests(getStoredRequests());
+      setDeliveries(getStoredDeliveries());
+    };
+    sync();
+    window.addEventListener('fc-store-updated', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('fc-store-updated', sync);
+      window.removeEventListener('storage', sync);
+    };
   }, []);
 
   const handleRequestBatch = (rec) => {
     const newReq = {
       id: `req-${Date.now()}`,
+      donationId: rec.donation.id,
       batch: rec.donation.title,
-      ngoName: 'Mercy Community Kitchen & Shelter',
+      ngoName: ngoOrg,
       servings: rec.donation.quantity,
       sla: `~${rec.donation.slaMinutes || 30} mins`,
       status: 'PENDING',
@@ -32,15 +48,18 @@ export function NgoDashboardPage({ onNavigate }) {
     const updatedRequests = addStoredRequest(newReq);
     setMyRequests(updatedRequests);
     updateStoredDonationStatus(rec.donation.id, 'REQUESTED');
+    setRecommendations(getDynamicNgoRecommendations());
 
     setFeedback(`Allocation request submitted for "${rec.donation.title}". Waiting for kitchen confirmation.`);
     setTimeout(() => setFeedback(''), 4500);
   };
 
+  const inboundDeliveries = deliveries.filter((d) => d.status !== 'DELIVERY_CONFIRMED');
+
   const sidebarItems = [
     { id: 'recommended', label: 'Matched Batches', count: recommendations.length },
     { id: 'accepted', label: 'My Requests', count: myRequests.length },
-    { id: 'deliveries', label: 'Incoming Deliveries', count: 1 },
+    { id: 'deliveries', label: 'Incoming Deliveries', count: inboundDeliveries.length },
   ];
 
   const metrics = [
@@ -53,7 +72,7 @@ export function NgoDashboardPage({ onNavigate }) {
   return (
     <DashboardLayout
       roleLabel="NGO"
-      title="Mercy Community Kitchen &amp; Shelter"
+      title={ngoOrg}
       subtitle="Review algorithmic donation recommendations and manage active allocations."
       sidebarItems={sidebarItems}
       activeSection={section}
@@ -163,25 +182,42 @@ export function NgoDashboardPage({ onNavigate }) {
       )}
 
       {section === 'deliveries' && (
-        <Card title="Live Inbound Delivery" badge={<Badge tone="terracotta">In Transit</Badge>}>
-          <div style={{ fontSize: '0.88rem', display: 'grid', gap: '0.65rem' }}>
-            <p style={{ color: 'var(--text-secondary)' }}>
-              Courier Charlie Verma is currently en route with thermal food carriers.
-            </p>
-            <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => onNavigate('volunteer-dashboard')}
+        <div className="form-stack">
+          {inboundDeliveries.length === 0 ? (
+            <Card title="Incoming Deliveries">
+              <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+                No active inbound deliveries right now.
+              </p>
+            </Card>
+          ) : (
+            inboundDeliveries.map((del) => (
+              <Card
+                key={del.id}
+                title={del.title}
+                subtitle={`From ${del.donorName} • ${del.distanceKm} km`}
+                badge={<Badge tone="terracotta">{del.status}</Badge>}
               >
-                View Courier Board →
-              </Button>
-              <span style={{ fontSize: '0.82rem', color: 'var(--color-forest)', fontWeight: 600 }}>
-                ● ETA: 11 minutes
-              </span>
-            </div>
-          </div>
-        </Card>
+                <div style={{ fontSize: '0.88rem', display: 'grid', gap: '0.65rem' }}>
+                  <p style={{ color: 'var(--text-secondary)' }}>
+                    Pickup from <strong>{del.pickupAddress}</strong> → Drop-off at <strong>{del.deliveryAddress}</strong>
+                  </p>
+                  <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => onNavigate('volunteer-dashboard')}
+                    >
+                      Track on Live Map →
+                    </Button>
+                    <span style={{ fontSize: '0.82rem', color: 'var(--color-forest)', fontWeight: 600 }}>
+                      ● ETA: ~{del.etaMinutes} minutes
+                    </span>
+                  </div>
+                </div>
+              </Card>
+            ))
+          )}
+        </div>
       )}
     </DashboardLayout>
   );

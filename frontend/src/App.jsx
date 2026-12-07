@@ -12,12 +12,12 @@ import AdminDashboardPage from './pages/AdminDashboardPage';
 import DonationListingPage from './pages/DonationListingPage';
 import DonationDetailsPage from './pages/DonationDetailsPage';
 import ProfileSettingsPage from './pages/ProfileSettingsPage';
-import ImpactDashboardPage from './pages/ImpactDashboardPage';
+import LeaderboardPage from './pages/LeaderboardPage';
 import './styles/App.css';
 
 export function App() {
   const [currentPage, setCurrentPage] = useState('landing');
-  const [selectedDonationId, setSelectedDonationId] = useState('mock-don-101');
+  const [selectedDonationId, setSelectedDonationId] = useState('fc-batch-101');
 
   const handleNavigate = (page, donationId = null) => {
     if (donationId) {
@@ -39,8 +39,8 @@ export function App() {
         return <NgoDashboardPage onNavigate={handleNavigate} />;
       case 'volunteer-dashboard':
         return <VolunteerDashboardPage onNavigate={handleNavigate} />;
-      case 'impact-dashboard':
-        return <ImpactDashboardPage onNavigate={handleNavigate} />;
+      case 'leaderboard':
+        return <LeaderboardPage onNavigate={handleNavigate} />;
       case 'admin-dashboard':
         return <AdminDashboardPage onNavigate={handleNavigate} />;
       case 'listings':

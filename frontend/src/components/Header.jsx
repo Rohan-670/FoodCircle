@@ -1,24 +1,51 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { Button } from './ui';
 import Logo from './Logo';
 
 const NAV_ITEMS = [
-  { id: 'landing', label: 'Home' },
-  { id: 'listings', label: 'Surplus Catalog' },
-  { id: 'donor-dashboard', label: 'Donate Food' },
-  { id: 'ngo-dashboard', label: 'NGO Portal' },
-  { id: 'volunteer-dashboard', label: 'Volunteer & Tracking' },
-  { id: 'impact-dashboard', label: 'Impact Dashboard' },
-  { id: 'admin-dashboard', label: 'Governance' },
+  { id: 'landing', label: 'Home', icon: '🏠', desc: 'Overview & live food locator' },
+  { id: 'listings', label: 'Surplus Catalog', icon: '📦', desc: 'Browse available food batches' },
+  { id: 'donor-dashboard', label: 'Donate Food', icon: '🍲', desc: 'Publish surplus & manage claims' },
+  { id: 'ngo-dashboard', label: 'NGO Portal', icon: '🤝', desc: 'Matched allocations & requests' },
+  { id: 'volunteer-dashboard', label: 'Live Tracking', icon: '🛵', desc: 'Real-time map & QR handoff' },
+  { id: 'leaderboard', label: 'Leaderboard', icon: '🏆', desc: 'Top surplus food donors' },
+  { id: 'admin-dashboard', label: 'Governance', icon: '🛡️', desc: 'Verifications & audit trail' },
 ];
 
 export function Header({ currentPage, onNavigate }) {
   const { theme, toggleTheme } = useTheme();
   const { user, logout } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+
+  const activeItem = NAV_ITEMS.find((i) => i.id === currentPage);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    };
+    const handleEscape = (e) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
+
+  const handleSelectPage = (pageId) => {
+    setMenuOpen(false);
+    onNavigate(pageId);
+  };
 
   const handleSignOut = () => {
+    setMenuOpen(false);
     logout();
     onNavigate('landing');
   };
@@ -29,7 +56,7 @@ export function Header({ currentPage, onNavigate }) {
         <button
           type="button"
           className="brand-link"
-          onClick={() => onNavigate('landing')}
+          onClick={() => handleSelectPage('landing')}
           title="FoodCircle — Surplus Food Donation & NGO Coordination"
         >
           <Logo size={38} />
@@ -39,21 +66,13 @@ export function Header({ currentPage, onNavigate }) {
           </span>
         </button>
 
-        <nav className="primary-nav" aria-label="Primary navigation">
-          {NAV_ITEMS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={`nav-item ${currentPage === item.id ? 'is-active' : ''}`}
-              aria-current={currentPage === item.id ? 'page' : undefined}
-              onClick={() => onNavigate(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
-
         <div className="header-actions">
+          {activeItem && activeItem.id !== 'landing' && (
+            <span className="fc-current-page-pill" title="Current section">
+              {activeItem.icon} {activeItem.label}
+            </span>
+          )}
+
           <Button
             variant="ghost"
             size="sm"
@@ -64,27 +83,15 @@ export function Header({ currentPage, onNavigate }) {
           </Button>
 
           {user ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <button
                 type="button"
-                onClick={() => onNavigate('settings')}
-                style={{
-                  background: 'var(--bg-muted)',
-                  border: '1px solid var(--border-color)',
-                  borderRadius: 'var(--radius-pill)',
-                  padding: '0.3rem 0.75rem',
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  color: 'var(--text-primary)',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                }}
+                onClick={() => handleSelectPage('settings')}
+                className="fc-account-pill"
               >
-                <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--color-forest)' }}></span>
+                <span className="fc-account-dot" />
                 <span>{user.organizationName || user.fullName || 'My Account'}</span>
-                <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>({user.role})</span>
+                <span className="fc-account-role">({user.role})</span>
               </button>
 
               <Button variant="ghost" size="sm" onClick={handleSignOut}>
@@ -96,18 +103,80 @@ export function Header({ currentPage, onNavigate }) {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => onNavigate('login')}
+                onClick={() => handleSelectPage('login')}
               >
                 Sign In
               </Button>
               <Button
                 size="sm"
-                onClick={() => onNavigate('signup')}
+                onClick={() => handleSelectPage('signup')}
               >
                 Register
               </Button>
             </div>
           )}
+
+          {/* Collapsible Three-Dots Menu */}
+          <div className="fc-menu-container" ref={menuRef}>
+            <button
+              type="button"
+              className={`fc-menu-trigger ${menuOpen ? 'is-open' : ''}`}
+              onClick={() => setMenuOpen((prev) => !prev)}
+              aria-label="Toggle navigation menu"
+              aria-expanded={menuOpen}
+              aria-haspopup="menu"
+              title="Open menu"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="12" cy="5" r="2" />
+                <circle cx="12" cy="12" r="2" />
+                <circle cx="12" cy="19" r="2" />
+              </svg>
+            </button>
+
+            {menuOpen && (
+              <nav
+                className="fc-menu-dropdown"
+                role="menu"
+                aria-label="Main navigation menu"
+              >
+                <div className="fc-menu-header">Navigation</div>
+                {NAV_ITEMS.map((item) => {
+                  const isActive = currentPage === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="menuitem"
+                      className={`fc-menu-item ${isActive ? 'is-active' : ''}`}
+                      onClick={() => handleSelectPage(item.id)}
+                    >
+                      <span className="fc-menu-icon">{item.icon}</span>
+                      <span className="fc-menu-text">
+                        <span className="fc-menu-label">{item.label}</span>
+                        <span className="fc-menu-desc">{item.desc}</span>
+                      </span>
+                      {isActive && <span className="fc-menu-active-dot" />}
+                    </button>
+                  );
+                })}
+
+                <div className="fc-menu-divider" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={`fc-menu-item ${currentPage === 'settings' ? 'is-active' : ''}`}
+                  onClick={() => handleSelectPage('settings')}
+                >
+                  <span className="fc-menu-icon">⚙️</span>
+                  <span className="fc-menu-text">
+                    <span className="fc-menu-label">Profile &amp; Settings</span>
+                    <span className="fc-menu-desc">Account, theme &amp; alerts</span>
+                  </span>
+                </button>
+              </nav>
+            )}
+          </div>
         </div>
       </div>
     </header>

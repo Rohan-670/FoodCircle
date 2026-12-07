@@ -1,27 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MOCK_DONATIONS,
-  MOCK_NGO_RECOMMENDATIONS,
-  MOCK_VOLUNTEER_TASKS,
-  MOCK_ADMIN_VERIFICATIONS,
+  INITIAL_DONATIONS,
+  INITIAL_NGO_RECOMMENDATIONS,
+  INITIAL_VOLUNTEER_TASKS,
+  INITIAL_ADMIN_VERIFICATIONS,
 } from '../data/mockData.js';
+import { getDonorLeaderboard, addStoredDonation } from '../data/store.js';
 
 test('Web Frontend Validation & Security Suite', async (t) => {
-  await t.test('1. Validates all mock surplus records for safe web presentation', () => {
-    assert.ok(MOCK_DONATIONS.length > 0, 'Must have mock donations');
+  await t.test('1. Validates all surplus records & geospatial coordinates for live map', () => {
+    assert.ok(INITIAL_DONATIONS.length > 0, 'Must have active surplus donations');
 
-    for (const d of MOCK_DONATIONS) {
+    for (const d of INITIAL_DONATIONS) {
       assert.ok(d.id && typeof d.id === 'string', `Invalid donation id: ${d.id}`);
       assert.ok(d.title && d.title.trim().length > 0, `Empty title for ${d.id}`);
       assert.ok(d.quantity > 0, `Quantity must be positive for ${d.id}`);
       assert.ok(d.pickupAddress && d.pickupAddress.trim().length > 0, `Empty address for ${d.id}`);
       assert.ok(d.hoursRemaining > 0, `Remaining hours must be positive for ${d.id}`);
+      assert.equal(typeof d.lat, 'number', `Missing latitude for ${d.id}`);
+      assert.equal(typeof d.lng, 'number', `Missing longitude for ${d.id}`);
     }
   });
 
   await t.test('2. Verifies transparent matching recommendation score structure', () => {
-    for (const rec of MOCK_NGO_RECOMMENDATIONS) {
+    for (const rec of INITIAL_NGO_RECOMMENDATIONS) {
       assert.ok(rec.score >= 0 && rec.score <= 100, `Score out of bounds: ${rec.score}`);
       assert.ok(rec.breakdown, `Missing breakdown for ${rec.id}`);
       assert.equal(typeof rec.breakdown.distance, 'number');
@@ -33,7 +36,7 @@ test('Web Frontend Validation & Security Suite', async (t) => {
     }
   });
 
-  await t.test('3. Enforces delivery lifecycle progression & single-use QR uniqueness', () => {
+  await t.test('3. Enforces delivery lifecycle progression, coordinates & single-use QR uniqueness', () => {
     const tokens = new Set();
     const validStates = [
       'ACCEPTED',
@@ -44,10 +47,13 @@ test('Web Frontend Validation & Security Suite', async (t) => {
       'DELIVERY_CONFIRMED',
     ];
 
-    for (const task of MOCK_VOLUNTEER_TASKS) {
+    for (const task of INITIAL_VOLUNTEER_TASKS) {
       assert.ok(validStates.includes(task.status), `Invalid status ${task.status}`);
+      assert.equal(typeof task.pickupLat, 'number');
+      assert.equal(typeof task.pickupLng, 'number');
+      assert.equal(typeof task.deliveryLat, 'number');
+      assert.equal(typeof task.deliveryLng, 'number');
 
-      // Ensure pickup and delivery tokens are unique and non-empty
       assert.ok(task.pickupQrToken, `Missing pickup QR for ${task.id}`);
       assert.ok(task.deliveryQrToken, `Missing delivery QR for ${task.id}`);
       assert.notEqual(task.pickupQrToken, task.deliveryQrToken, 'Tokens must be distinct');
@@ -63,7 +69,6 @@ test('Web Frontend Validation & Security Suite', async (t) => {
   await t.test('4. Sanitizes and prevents XSS injection strings in search filters', () => {
     const maliciousPayload = '<script>alert("XSS")</script>';
 
-    // Filtering should never execute scripts or crash
     const searchFilter = (item, query) => {
       const q = query.trim().toLowerCase();
       return (
@@ -72,15 +77,28 @@ test('Web Frontend Validation & Security Suite', async (t) => {
       );
     };
 
-    const results = MOCK_DONATIONS.filter((d) => searchFilter(d, maliciousPayload));
+    const results = INITIAL_DONATIONS.filter((d) => searchFilter(d, maliciousPayload));
     assert.equal(results.length, 0, 'Malicious payload should match nothing');
   });
 
   await t.test('5. Validates admin verification queue status integrity', () => {
-    for (const v of MOCK_ADMIN_VERIFICATIONS) {
+    for (const v of INITIAL_ADMIN_VERIFICATIONS) {
       assert.ok(['PENDING', 'VERIFIED', 'REJECTED'].includes(v.status));
       assert.ok(v.organization.length > 0);
       assert.ok(['NGO', 'DONOR', 'VOLUNTEER'].includes(v.type));
     }
+  });
+
+  await t.test('6. Verifies Donor Leaderboard ranks highest contributors at the top', () => {
+    const leaders = getDonorLeaderboard('ALL');
+    assert.ok(leaders.length >= 3, 'Leaderboard must list contributors');
+    for (let i = 1; i < leaders.length; i += 1) {
+      assert.ok(
+        leaders[i - 1].totalServings >= leaders[i].totalServings,
+        `Leaderboard order invalid at rank ${i + 1}`
+      );
+      assert.equal(leaders[i - 1].rank, i);
+    }
+    assert.equal(typeof addStoredDonation, 'function');
   });
 });

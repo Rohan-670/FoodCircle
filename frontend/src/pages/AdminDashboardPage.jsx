@@ -68,13 +68,6 @@ export function AdminDashboardPage({ onNavigate }) {
       activeSection={section}
       onSectionChange={setSection}
       metrics={metrics}
-      actions={
-        onNavigate && (
-          <Button variant="secondary" onClick={() => onNavigate('impact-dashboard')}>
-            Impact Analytics →
-          </Button>
-        )
-      }
     >
       {feedback && (
         <div style={{ backgroundColor: 'var(--color-mint)', border: '1px solid var(--color-mint-border)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', fontSize: '0.88rem', color: 'var(--color-forest)', fontWeight: 600, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

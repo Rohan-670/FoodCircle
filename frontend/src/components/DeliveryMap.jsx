@@ -2,133 +2,201 @@ import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
+function createPinIcon(emoji, bgColor, label, isPulsing = false) {
+  return L.divIcon({
+    className: 'fc-map-pin-wrapper',
+    html: `
+      <div class="fc-map-pin ${isPulsing ? 'fc-map-pin-pulse' : ''}" style="background:${bgColor};">
+        <span class="fc-map-pin-emoji">${emoji}</span>
+        ${label ? `<span class="fc-map-pin-label">${label}</span>` : ''}
+      </div>
+    `,
+    iconSize: [36, 36],
+    iconAnchor: [18, 18],
+    popupAnchor: [0, -18],
+  });
+}
+
+/**
+ * Real-time interactive OpenStreetMap / Leaflet map component.
+ * Smoothly updates live volunteer coordinates without flickering or resetting zoom.
+ */
 export function DeliveryMap({
   pickup,
   delivery,
   volunteerLocation,
   route,
+  height = '360px',
 }) {
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
-  const layersRef = useRef([]);
+  const staticLayersRef = useRef([]);
+  const volunteerMarkerRef = useRef(null);
+  const hasFittedBoundsRef = useRef(false);
 
+  // Initialize map once
   useEffect(() => {
-    if (!mapContainerRef.current) return;
+    if (!mapContainerRef.current || mapInstanceRef.current) return;
 
-    if (!mapInstanceRef.current) {
-      const defaultCenter =
-        pickup?.lat != null && pickup?.lng != null
-          ? [pickup.lat, pickup.lng]
-          : [12.9716, 77.5946];
+    const defaultCenter =
+      pickup?.lat != null && pickup?.lng != null
+        ? [pickup.lat, pickup.lng]
+        : [12.9716, 77.5946];
 
-      const map = L.map(mapContainerRef.current).setView(defaultCenter, 13);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors',
-        maxZoom: 19,
-      }).addTo(map);
+    const map = L.map(mapContainerRef.current, {
+      zoomControl: true,
+      scrollWheelZoom: false,
+    }).setView(defaultCenter, 13);
 
-      mapInstanceRef.current = map;
-    }
+    const apiKey = import.meta.env.VITE_MAP_API_KEY;
+    const fallbackUrl = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+    const tileUrl = apiKey
+      ? `https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}&key=${encodeURIComponent(apiKey)}`
+      : fallbackUrl;
 
+    const tileLayer = L.tileLayer(tileUrl, {
+      attribution: apiKey ? '&copy; Google Maps &bull; FoodCircle' : '&copy; OpenStreetMap &copy; CARTO',
+      maxZoom: 19,
+    });
+
+    let switchedToFallback = false;
+    tileLayer.on('tileerror', () => {
+      if (!switchedToFallback && apiKey) {
+        switchedToFallback = true;
+        tileLayer.setUrl(fallbackUrl);
+      }
+    });
+
+    tileLayer.addTo(map);
+
+    mapInstanceRef.current = map;
+
+    return () => {
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.remove();
+        mapInstanceRef.current = null;
+        volunteerMarkerRef.current = null;
+        hasFittedBoundsRef.current = false;
+      }
+    };
+  }, []);
+
+  // Update static pickup, delivery, and route polyline layers
+  useEffect(() => {
     const map = mapInstanceRef.current;
+    if (!map) return;
 
-    // Clear previous markers and route polylines
-    layersRef.current.forEach((layer) => map.removeLayer(layer));
-    layersRef.current = [];
+    staticLayersRef.current.forEach((layer) => map.removeLayer(layer));
+    staticLayersRef.current = [];
 
     const bounds = [];
 
     if (pickup?.lat != null && pickup?.lng != null) {
-      const marker = L.circleMarker([pickup.lat, pickup.lng], {
-        radius: 9,
-        color: '#16a34a',
-        fillColor: '#22c55e',
-        fillOpacity: 0.9,
+      const marker = L.marker([pickup.lat, pickup.lng], {
+        icon: createPinIcon('🍲', '#06571a', 'Pickup'),
       })
-        .bindPopup(`<strong>Pickup (Donor)</strong><br/>${pickup.address || ''}`)
+        .bindPopup(
+          `<div style="font-family:Inter,sans-serif;font-size:13px;">
+            <strong style="color:#06571a;">Pickup Kitchen</strong><br/>
+            <span>${pickup.name || 'Donor Kitchen'}</span><br/>
+            <small style="color:#475569;">${pickup.address || ''}</small>
+          </div>`
+        )
         .addTo(map);
-      layersRef.current.push(marker);
+      staticLayersRef.current.push(marker);
       bounds.push([pickup.lat, pickup.lng]);
     }
 
     if (delivery?.lat != null && delivery?.lng != null) {
-      const marker = L.circleMarker([delivery.lat, delivery.lng], {
-        radius: 9,
-        color: '#0284c7',
-        fillColor: '#38bdf8',
-        fillOpacity: 0.9,
+      const marker = L.marker([delivery.lat, delivery.lng], {
+        icon: createPinIcon('🤝', '#fe7801', 'NGO'),
       })
-        .bindPopup(`<strong>Delivery (NGO)</strong><br/>${delivery.address || ''}`)
+        .bindPopup(
+          `<div style="font-family:Inter,sans-serif;font-size:13px;">
+            <strong style="color:#ea580c;">Recipient NGO</strong><br/>
+            <span>${delivery.name || 'Community Kitchen'}</span><br/>
+            <small style="color:#475569;">${delivery.address || ''}</small>
+          </div>`
+        )
         .addTo(map);
-      layersRef.current.push(marker);
+      staticLayersRef.current.push(marker);
       bounds.push([delivery.lat, delivery.lng]);
     }
+
+    if (route?.geometry && route.geometry.length > 1) {
+      // Background full planned path
+      const plannedLine = L.polyline(route.geometry, {
+        color: '#94a3b8',
+        weight: 4,
+        opacity: 0.55,
+        dashArray: '8, 8',
+      }).addTo(map);
+      staticLayersRef.current.push(plannedLine);
+
+      // Completed / active highlight path
+      if (route.completedGeometry && route.completedGeometry.length > 1) {
+        const activeLine = L.polyline(route.completedGeometry, {
+          color: '#06571a',
+          weight: 5,
+          opacity: 0.9,
+        }).addTo(map);
+        staticLayersRef.current.push(activeLine);
+      }
+    }
+
+    if (!hasFittedBoundsRef.current && bounds.length > 0) {
+      if (bounds.length > 1) {
+        map.fitBounds(bounds, { padding: [48, 48] });
+      } else {
+        map.setView(bounds[0], 14);
+      }
+      hasFittedBoundsRef.current = true;
+    }
+  }, [pickup, delivery, route]);
+
+  // Smoothly update live courier marker position without rebuilding map
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
 
     if (
       volunteerLocation?.isSharing &&
       volunteerLocation?.lat != null &&
       volunteerLocation?.lng != null
     ) {
-      const volMarker = L.circleMarker(
-        [volunteerLocation.lat, volunteerLocation.lng],
-        {
-          radius: 10,
-          color: '#d97706',
-          fillColor: '#f59e0b',
-          fillOpacity: 0.95,
-        }
-      )
-        .bindPopup('<strong>Volunteer (Live)</strong>')
-        .addTo(map);
-      layersRef.current.push(volMarker);
-      bounds.push([volunteerLocation.lat, volunteerLocation.lng]);
-    }
-
-    if (route?.geometry && route.geometry.length > 1) {
-      const polyline = L.polyline(route.geometry, {
-        color: route.available ? '#16a34a' : '#64748b',
-        weight: 4,
-        dashArray: route.available ? undefined : '8, 8',
-      }).addTo(map);
-      layersRef.current.push(polyline);
-    }
-
-    if (bounds.length > 1) {
-      map.fitBounds(bounds, { padding: [40, 40] });
-    } else if (bounds.length === 1) {
-      map.setView(bounds[0], 14);
-    }
-  }, [pickup, delivery, volunteerLocation, route]);
-
-  useEffect(() => {
-    return () => {
-      if (mapInstanceRef.current) {
-        mapInstanceRef.current.remove();
-        mapInstanceRef.current = null;
+      const pos = [volunteerLocation.lat, volunteerLocation.lng];
+      if (!volunteerMarkerRef.current) {
+        volunteerMarkerRef.current = L.marker(pos, {
+          icon: createPinIcon('🛵', '#0f172a', 'Live', true),
+          zIndexOffset: 1000,
+        })
+          .bindPopup(
+            `<div style="font-family:Inter,sans-serif;font-size:13px;">
+              <strong>Courier En Route</strong><br/>
+              <span style="color:#06571a;">● Live GPS Telemetry Active</span>
+            </div>`
+          )
+          .addTo(map);
+      } else {
+        volunteerMarkerRef.current.setLatLng(pos);
       }
-    };
-  }, []);
-
-  const hasAnyCoords =
-    (pickup?.lat != null && pickup?.lng != null) ||
-    (delivery?.lat != null && delivery?.lng != null);
+    } else if (volunteerMarkerRef.current) {
+      map.removeLayer(volunteerMarkerRef.current);
+      volunteerMarkerRef.current = null;
+    }
+  }, [volunteerLocation]);
 
   return (
-    <div>
-      {!hasAnyCoords && (
-        <div className="profile-info-box" style={{ marginBottom: '0.75rem' }}>
-          Coordinates are not available for this delivery. Map shows default area;
-          addresses are listed above.
-        </div>
-      )}
+    <div style={{ position: 'relative' }}>
       <div
         ref={mapContainerRef}
         style={{
-          height: '340px',
+          height,
           width: '100%',
-          borderRadius: '10px',
+          borderRadius: 'var(--radius-md, 12px)',
           border: '1px solid var(--border-color)',
           zIndex: 1,
+          overflow: 'hidden',
         }}
       />
     </div>

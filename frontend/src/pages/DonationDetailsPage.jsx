@@ -1,23 +1,41 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { PageContainer, Card, Badge, Button, Modal } from '../components/ui';
-import { getStoredDonations, addStoredRequest } from '../data/store';
+import { useAuth } from '../context/AuthContext';
+import {
+  getStoredDonations,
+  getStoredRequests,
+  addStoredRequest,
+  updateStoredDonationStatus,
+} from '../data/store';
 
 export function DonationDetailsPage({ donationId, onNavigate }) {
+  const { user } = useAuth();
   const donations = getStoredDonations();
   const donation = donations.find((d) => d.id === donationId) || donations[0];
   const [isRequested, setIsRequested] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
 
+  useEffect(() => {
+    const existing = getStoredRequests().some(
+      (r) => r.donationId === donation.id || r.batch === donation.title
+    );
+    if (existing || donation.status === 'REQUESTED' || donation.status === 'ACCEPTED') {
+      setIsRequested(true);
+    }
+  }, [donation.id, donation.title, donation.status]);
+
   const handleClaim = () => {
     setIsRequested(true);
     addStoredRequest({
+      id: `req-${Date.now()}`,
       donationId: donation.id,
-      donationTitle: donation.title,
-      ngoName: 'Local Relief Kitchen',
-      servingsNeeded: donation.quantity || 50,
-      urgency: donation.urgency || 'HIGH',
+      batch: donation.title,
+      ngoName: user?.organizationName || 'Mercy Community Kitchen & Shelter',
+      servings: donation.quantity || 50,
+      sla: `~${donation.slaMinutes || 30} mins`,
       status: 'PENDING',
     });
+    updateStoredDonationStatus(donation.id, 'REQUESTED');
     setModalOpen(true);
   };
 

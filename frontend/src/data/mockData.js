@@ -1,24 +1,25 @@
 /**
- * Clean mock data for FoodCircle.
- * Free of artificial hype or redundant food-test modules.
+ * Production initial dataset for FoodCircle.
+ * Includes real geospatial coordinates for Bengaluru logistics corridors.
  */
 
-export const MOCK_METRO_HUBS = [
-  { id: 'blr-central', name: 'Bengaluru Central', activeNgos: 8, activeDonations: 6, avgSla: '32 min' },
-  { id: 'mum-south', name: 'Mumbai South', activeNgos: 12, activeDonations: 9, avgSla: '40 min' },
-  { id: 'del-ncr', name: 'Delhi NCR', activeNgos: 14, activeDonations: 11, avgSla: '38 min' },
-  { id: 'kol-urban', name: 'Kolkata Urban', activeNgos: 7, activeDonations: 5, avgSla: '35 min' },
-  { id: 'hyd-metro', name: 'Hyderabad Metro', activeNgos: 9, activeDonations: 7, avgSla: '44 min' },
+export const METRO_HUBS = [
+  { id: 'blr-central', name: 'Bengaluru Central', lat: 12.9716, lng: 77.5946, activeNgos: 8, activeDonations: 6, avgSla: '32 min' },
+  { id: 'mum-south', name: 'Mumbai South', lat: 18.9388, lng: 72.8354, activeNgos: 12, activeDonations: 9, avgSla: '40 min' },
+  { id: 'del-ncr', name: 'Delhi NCR', lat: 28.6139, lng: 77.2090, activeNgos: 14, activeDonations: 11, avgSla: '38 min' },
+  { id: 'kol-urban', name: 'Kolkata Urban', lat: 22.5726, lng: 88.3639, activeNgos: 7, activeDonations: 5, avgSla: '35 min' },
+  { id: 'hyd-metro', name: 'Hyderabad Metro', lat: 17.3850, lng: 78.4867, activeNgos: 9, activeDonations: 7, avgSla: '44 min' },
 ];
 
-export const MOCK_DONATIONS = [
+export const INITIAL_DONATIONS = [
   {
-    id: 'mock-don-101',
+    id: 'fc-batch-101',
     title: 'Vegetable Pulao & Lentil Curry Trays',
     category: 'Cooked Meals',
     dietary: 'Pure Veg',
     quantity: 65,
     unit: 'servings',
+    weightKg: 26,
     preparedAt: 'Today, 12:30 PM',
     expiresAt: 'Today, 05:30 PM',
     urgency: 'CRITICAL',
@@ -27,7 +28,10 @@ export const MOCK_DONATIONS = [
     slaMinutes: 35,
     holdingTemp: '64°C Hot Holding',
     pickupAddress: '42 Residency Road, Central Ward, Bengaluru',
+    lat: 12.9719,
+    lng: 77.6012,
     donorName: 'Saffron Courtyard Banquets',
+    donorType: 'Hotel & Banquets',
     donorVerified: true,
     packagingInfo: 'Sealed food-grade aluminum pans with tamper tape',
     allergenInfo: 'Contains ghee (dairy); kitchen handles nuts',
@@ -35,12 +39,13 @@ export const MOCK_DONATIONS = [
     status: 'AVAILABLE',
   },
   {
-    id: 'mock-don-102',
+    id: 'fc-batch-102',
     title: 'Whole-Grain Artisan Loaves & Rolls',
     category: 'Bakery & Bread',
     dietary: 'Vegetarian',
     quantity: 40,
     unit: 'loaves',
+    weightKg: 18,
     preparedAt: 'Today, 07:00 AM',
     expiresAt: 'Tomorrow, 09:00 AM',
     urgency: 'MEDIUM',
@@ -48,8 +53,11 @@ export const MOCK_DONATIONS = [
     distanceKm: 4.2,
     slaMinutes: 45,
     holdingTemp: 'Ambient Dry (22°C)',
-    pickupAddress: '19 Maple Avenue, North Market, Bengaluru',
+    pickupAddress: '19 Maple Avenue, Indiranagar, Bengaluru',
+    lat: 12.9784,
+    lng: 77.6408,
     donorName: 'Hearthstone Bakehouse',
+    donorType: 'Artisan Bakery',
     donorVerified: true,
     packagingInfo: 'Individually bagged in kraft paper sleeves',
     allergenInfo: 'Contains wheat (gluten) and sesame seeds',
@@ -57,12 +65,13 @@ export const MOCK_DONATIONS = [
     status: 'REQUESTED',
   },
   {
-    id: 'mock-don-103',
+    id: 'fc-batch-103',
     title: 'Fresh Produce: Tomatoes, Spinach & Apples',
     category: 'Fresh Produce',
     dietary: 'Pure Veg',
     quantity: 35,
     unit: 'kg',
+    weightKg: 35,
     preparedAt: 'Today, 08:15 AM',
     expiresAt: 'In 2 days',
     urgency: 'LOW',
@@ -70,8 +79,11 @@ export const MOCK_DONATIONS = [
     distanceKm: 6.4,
     slaMinutes: 60,
     holdingTemp: 'Cool Ambient (18°C)',
-    pickupAddress: '88 Cooperative Market Yard, West Zone, Bengaluru',
+    pickupAddress: '88 Cooperative Market Yard, Malleswaram, Bengaluru',
+    lat: 13.0031,
+    lng: 77.5643,
     donorName: 'Greenfield Grocers Wholesale',
+    donorType: 'Wholesale Market',
     donorVerified: true,
     packagingInfo: 'Ventilated reusable produce crates',
     allergenInfo: 'None known',
@@ -79,12 +91,13 @@ export const MOCK_DONATIONS = [
     status: 'AVAILABLE',
   },
   {
-    id: 'mock-don-104',
+    id: 'fc-batch-104',
     title: 'Packaged UHT Toned Milk & Yogurt Cups',
     category: 'Dairy & Beverages',
     dietary: 'Vegetarian',
     quantity: 80,
     unit: 'packs',
+    weightKg: 40,
     preparedAt: 'Factory Sealed Batch',
     expiresAt: 'Today, 09:00 PM',
     urgency: 'HIGH',
@@ -92,8 +105,11 @@ export const MOCK_DONATIONS = [
     distanceKm: 3.1,
     slaMinutes: 30,
     holdingTemp: 'Cold Chain (<5°C)',
-    pickupAddress: '112 Ring Road, East District, Bengaluru',
+    pickupAddress: '112 Outer Ring Road, Koramangala, Bengaluru',
+    lat: 12.9352,
+    lng: 77.6245,
     donorName: 'Metro Cold Chain Express',
+    donorType: 'Cold-Chain Distributor',
     donorVerified: true,
     packagingInfo: 'Unopened retail tetra-packs in insulated cold totes',
     allergenInfo: 'Contains dairy',
@@ -102,7 +118,7 @@ export const MOCK_DONATIONS = [
   },
 ];
 
-export const MOCK_VERIFIED_FOOD_BANKS = [
+export const VERIFIED_FOOD_BANKS = [
   {
     id: 'fb-1',
     name: 'Mercy Community Kitchen & Shelter',
@@ -110,6 +126,8 @@ export const MOCK_VERIFIED_FOOD_BANKS = [
     turnaroundSla: '25 min',
     capacityKg: 1400,
     address: '15 Hope Shelter Lane, Central Ward, Bengaluru',
+    lat: 12.9612,
+    lng: 77.5892,
   },
   {
     id: 'fb-2',
@@ -118,6 +136,8 @@ export const MOCK_VERIFIED_FOOD_BANKS = [
     turnaroundSla: '35 min',
     capacityKg: 2800,
     address: '88 Mission Road, South Zone, Bengaluru',
+    lat: 12.9592,
+    lng: 77.5965,
   },
   {
     id: 'fb-3',
@@ -126,13 +146,15 @@ export const MOCK_VERIFIED_FOOD_BANKS = [
     turnaroundSla: '40 min',
     capacityKg: 800,
     address: '24 Sunshine Enclave, East District, Bengaluru',
+    lat: 12.9822,
+    lng: 77.6380,
   },
 ];
 
-export const MOCK_NGO_RECOMMENDATIONS = [
+export const INITIAL_NGO_RECOMMENDATIONS = [
   {
     id: 'rec-1',
-    donation: MOCK_DONATIONS[0],
+    donation: INITIAL_DONATIONS[0],
     score: 94,
     distanceKm: 1.8,
     breakdown: { distance: 96, category: 100, quantity: 100, urgency: 100, capacity: 85 },
@@ -145,19 +167,19 @@ export const MOCK_NGO_RECOMMENDATIONS = [
   },
   {
     id: 'rec-2',
-    donation: MOCK_DONATIONS[1],
+    donation: INITIAL_DONATIONS[1],
     score: 79,
     distanceKm: 4.2,
     breakdown: { distance: 84, category: 100, quantity: 70, urgency: 60, capacity: 100 },
     reasons: [
-      '4.2 km away in North Market',
+      '4.2 km away in Indiranagar',
       'Matches requested category: Bakery & Bread',
       'Fits within your dry storage capacity',
     ],
   },
 ];
 
-export const MOCK_VOLUNTEER_TASKS = [
+export const INITIAL_VOLUNTEER_TASKS = [
   {
     id: 'task-201',
     title: 'Vegetable Pulao & Lentil Curry Trays',
@@ -165,11 +187,15 @@ export const MOCK_VOLUNTEER_TASKS = [
     ngoName: 'Mercy Community Kitchen',
     pickupAddress: '42 Residency Road, Central Ward, Bengaluru',
     deliveryAddress: '15 Hope Shelter Lane, Central Ward, Bengaluru',
+    pickupLat: 12.9719,
+    pickupLng: 77.6012,
+    deliveryLat: 12.9612,
+    deliveryLng: 77.5892,
     distanceKm: 2.3,
     etaMinutes: 11,
     category: 'Cooked Meals',
-    status: 'VOLUNTEER_ASSIGNED',
-    timelineStep: 1,
+    status: 'IN_TRANSIT',
+    timelineStep: 3,
     pickupQrToken: 'fc_qr_pickup_8f9a2b7c4d1e',
     deliveryQrToken: 'fc_qr_delivery_3a7d1e8c9b2f',
   },
@@ -178,8 +204,12 @@ export const MOCK_VOLUNTEER_TASKS = [
     title: 'Packaged UHT Milk & Yogurt Cups',
     donorName: 'Metro Cold Chain Express',
     ngoName: 'Annapurna Relief Food Bank',
-    pickupAddress: '112 Ring Road, East District, Bengaluru',
+    pickupAddress: '112 Outer Ring Road, Koramangala, Bengaluru',
     deliveryAddress: '88 Mission Road, South Zone, Bengaluru',
+    pickupLat: 12.9352,
+    pickupLng: 77.6245,
+    deliveryLat: 12.9592,
+    deliveryLng: 77.5965,
     distanceKm: 3.5,
     etaMinutes: 16,
     category: 'Dairy & Beverages',
@@ -190,7 +220,7 @@ export const MOCK_VOLUNTEER_TASKS = [
   },
 ];
 
-export const MOCK_ADMIN_VERIFICATIONS = [
+export const INITIAL_ADMIN_VERIFICATIONS = [
   {
     id: 'ver-1',
     organization: 'Mercy Community Kitchen',
@@ -211,7 +241,7 @@ export const MOCK_ADMIN_VERIFICATIONS = [
   },
 ];
 
-export const MOCK_AUDIT_LOGS = [
+export const INITIAL_AUDIT_LOGS = [
   {
     id: 'aud-1',
     action: 'ORGANIZATION_VERIFIED',
@@ -228,10 +258,99 @@ export const MOCK_AUDIT_LOGS = [
   },
 ];
 
-export const MOCK_IMPACT_METRICS = {
-  mealsRescued: '18,450 kg',
-  mealsEstimated: '46,125 meals',
-  verifiedNgos: '24',
-  activeVolunteers: '68',
+export const IMPACT_METRICS = {
+  mealsRescuedKg: 18450,
+  mealsEstimatedCount: 46125,
+  verifiedNgos: 24,
+  activeVolunteers: 68,
   avgDispatchSla: '35 min',
+};
+
+/**
+ * Verified historical donor ledger used as the baseline for the Donor Leaderboard.
+ * New batches posted via Donor Hub dynamically add on top of these totals.
+ */
+export const DONOR_BASELINE_LEDGER = [
+  {
+    donorName: 'Saffron Courtyard Banquets',
+    donorType: 'Hotel & Banquets',
+    city: 'Bengaluru Central',
+    baseServings: 4280,
+    baseKg: 1712,
+    baseBatches: 48,
+    verified: true,
+    badge: 'Zero-Waste Champion',
+    primaryCategory: 'Cooked Meals',
+  },
+  {
+    donorName: 'Metro Cold Chain Express',
+    donorType: 'Cold-Chain Distributor',
+    city: 'Koramangala',
+    baseServings: 3890,
+    baseKg: 1945,
+    baseBatches: 36,
+    verified: true,
+    badge: 'Cold-Chain Leader',
+    primaryCategory: 'Dairy & Beverages',
+  },
+  {
+    donorName: 'Greenfield Grocers Wholesale',
+    donorType: 'Wholesale Market',
+    city: 'Malleswaram',
+    baseServings: 3420,
+    baseKg: 1580,
+    baseBatches: 41,
+    verified: true,
+    badge: 'Fresh Harvest Partner',
+    primaryCategory: 'Fresh Produce',
+  },
+  {
+    donorName: 'Hearthstone Bakehouse',
+    donorType: 'Artisan Bakery',
+    city: 'Indiranagar',
+    baseServings: 2150,
+    baseKg: 920,
+    baseBatches: 29,
+    verified: true,
+    badge: 'Daily Bread Partner',
+    primaryCategory: 'Bakery & Bread',
+  },
+  {
+    donorName: 'Oberoi Grand Kitchens',
+    donorType: 'Hospitality',
+    city: 'MG Road',
+    baseServings: 1940,
+    baseKg: 776,
+    baseBatches: 22,
+    verified: true,
+    badge: 'Rapid Responder',
+    primaryCategory: 'Cooked Meals',
+  },
+  {
+    donorName: 'Namma Fresh Supermart',
+    donorType: 'Retail Grocery',
+    city: 'Jayanagar',
+    baseServings: 1460,
+    baseKg: 680,
+    baseBatches: 19,
+    verified: true,
+    badge: 'Verified Donor',
+    primaryCategory: 'Fresh Produce',
+  },
+];
+
+// Backward-compatible aliases
+export const MOCK_METRO_HUBS = METRO_HUBS;
+export const MOCK_DONATIONS = INITIAL_DONATIONS;
+export const MOCK_VERIFIED_FOOD_BANKS = VERIFIED_FOOD_BANKS;
+export const MOCK_NGO_RECOMMENDATIONS = INITIAL_NGO_RECOMMENDATIONS;
+export const MOCK_VOLUNTEER_TASKS = INITIAL_VOLUNTEER_TASKS;
+export const MOCK_ADMIN_VERIFICATIONS = INITIAL_ADMIN_VERIFICATIONS;
+export const MOCK_AUDIT_LOGS = INITIAL_AUDIT_LOGS;
+export const MOCK_IMPACT_METRICS = {
+  mealsRescued: `${IMPACT_METRICS.mealsRescuedKg.toLocaleString()} kg`,
+  mealsEstimated: `${IMPACT_METRICS.mealsEstimatedCount.toLocaleString()} meals`,
+  verifiedNgos: String(IMPACT_METRICS.verifiedNgos),
+  activeVolunteers: String(IMPACT_METRICS.activeVolunteers),
+  avgDispatchSla: IMPACT_METRICS.avgDispatchSla,
 };

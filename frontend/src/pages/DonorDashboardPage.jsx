@@ -1,15 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import DashboardLayout from '../layouts/DashboardLayout';
 import { Card, Badge, Button, Input, Select, Modal } from '../components/ui';
+import { useAuth } from '../context/AuthContext';
 import {
   getStoredDonations,
   addStoredDonation,
   getStoredRequests,
   updateStoredRequest,
   updateStoredDonationStatus,
+  createDeliveryFromAcceptance,
 } from '../data/store';
 
 export function DonorDashboardPage({ onNavigate }) {
+  const { user } = useAuth();
+  const donorOrg = user?.role === 'DONOR' && user?.organizationName ? user.organizationName : 'Saffron Courtyard Banquets';
   const [section, setSection] = useState('overview');
   const [donations, setDonations] = useState([]);
   const [requests, setRequests] = useState([]);
@@ -22,14 +26,23 @@ export function DonorDashboardPage({ onNavigate }) {
     quantity: '',
     unit: 'servings',
     hoursRemaining: '4',
-    pickupAddress: '42 Residency Road, Central Ward, Bengaluru',
+    pickupAddress: user?.address || '42 Residency Road, Central Ward, Bengaluru',
     holdingTemp: '65°C Hot Holding',
     storageRequirements: 'Store in insulated containers',
   });
 
   useEffect(() => {
-    setDonations(getStoredDonations());
-    setRequests(getStoredRequests());
+    const sync = () => {
+      setDonations(getStoredDonations());
+      setRequests(getStoredRequests());
+    };
+    sync();
+    window.addEventListener('fc-store-updated', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('fc-store-updated', sync);
+      window.removeEventListener('storage', sync);
+    };
   }, []);
 
   const sidebarItems = [
@@ -60,7 +73,7 @@ export function DonorDashboardPage({ onNavigate }) {
       expiresAt: `In ${newBatch.hoursRemaining} hours`,
       pickupAddress: newBatch.pickupAddress,
       holdingTemp: newBatch.holdingTemp,
-      donorName: 'Saffron Courtyard Banquets',
+      donorName: donorOrg,
       status: 'AVAILABLE',
       distanceKm: 1.5,
       slaMinutes: 30,
@@ -87,7 +100,7 @@ export function DonorDashboardPage({ onNavigate }) {
     });
   };
 
-  const handleAcceptRequest = (requestId, batchTitle) => {
+  const handleAcceptRequest = (requestId, batchTitle, ngoName) => {
     const updatedRequests = updateStoredRequest(requestId, 'ACCEPTED');
     setRequests(updatedRequests);
 
@@ -95,9 +108,10 @@ export function DonorDashboardPage({ onNavigate }) {
     if (matched) {
       const updatedDonations = updateStoredDonationStatus(matched.id, 'ACCEPTED');
       setDonations(updatedDonations);
+      createDeliveryFromAcceptance(matched, ngoName || 'Mercy Community Kitchen');
     }
 
-    setFeedback('Request accepted. Volunteer dispatch has been notified for pickup.');
+    setFeedback('Request accepted. Live courier dispatch task created and volunteers notified.');
     setTimeout(() => setFeedback(''), 4000);
   };
 
@@ -111,7 +125,7 @@ export function DonorDashboardPage({ onNavigate }) {
   return (
     <DashboardLayout
       roleLabel="Donor"
-      title="Saffron Courtyard Banquets"
+      title={donorOrg}
       subtitle="Manage your active food batches and respond to partner NGO requests."
       sidebarItems={sidebarItems}
       activeSection={section}
@@ -223,7 +237,7 @@ export function DonorDashboardPage({ onNavigate }) {
                       <td>{r.sla}</td>
                       <td>
                         <div style={{ display: 'flex', gap: '0.4rem' }}>
-                          <Button size="sm" onClick={() => handleAcceptRequest(r.id, r.batch)}>
+                          <Button size="sm" onClick={() => handleAcceptRequest(r.id, r.batch, r.ngoName)}>
                             Accept
                           </Button>
                           <Button variant="ghost" size="sm" onClick={() => handleDeclineRequest(r.id)}>
