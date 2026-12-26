@@ -28,10 +28,11 @@ function verifyToken(token) {
  * Prevents client-side JavaScript access (mitigating XSS token theft).
  */
 function getCookieOptions() {
+  const isProd = environment.nodeEnv === 'production';
   return {
     httpOnly: true,
-    secure: environment.nodeEnv === 'production',
-    sameSite: 'lax',
+    secure: isProd,
+    sameSite: isProd ? 'none' : 'lax',
     path: '/',
     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
   };
@@ -48,10 +49,11 @@ function setAuthCookie(res, token) {
  * Clear the authentication cookie on logout.
  */
 function clearAuthCookie(res) {
+  const isProd = environment.nodeEnv === 'production';
   res.clearCookie(AUTH_COOKIE_NAME, {
     httpOnly: true,
-    secure: environment.nodeEnv === 'production',
-    sameSite: 'lax',
+    secure: isProd,
+    sameSite: isProd ? 'none' : 'lax',
     path: '/',
   });
 }
