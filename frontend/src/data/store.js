@@ -309,13 +309,14 @@ export function getStoredNgos() {
  */
 export async function syncFromDatabase() {
   if (typeof window === 'undefined' || typeof fetch !== 'function') return false;
+  const apiBase = import.meta.env.VITE_API_BASE_URL || '/api/v1';
   try {
     const [donRes, delRes, reqRes, ngoRes, lbRes] = await Promise.all([
-      fetch('/api/v1/catalog/donations'),
-      fetch('/api/v1/catalog/deliveries'),
-      fetch('/api/v1/catalog/requests'),
-      fetch('/api/v1/catalog/ngos'),
-      fetch('/api/v1/catalog/leaderboard'),
+      fetch(`${apiBase}/catalog/donations`),
+      fetch(`${apiBase}/catalog/deliveries`),
+      fetch(`${apiBase}/catalog/requests`),
+      fetch(`${apiBase}/catalog/ngos`),
+      fetch(`${apiBase}/catalog/leaderboard`),
     ]);
 
     if (!donRes.ok || !lbRes.ok) return false;
