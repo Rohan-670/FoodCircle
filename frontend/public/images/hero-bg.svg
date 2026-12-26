@@ -1,0 +1,40 @@
+<svg width="1440" height="620" viewBox="0 0 1440 620" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="heroGlow1" cx="85%" cy="25%" r="55%">
+      <stop offset="0%" stop-color="#6F9B8A" stop-opacity="0.22" />
+      <stop offset="60%" stop-color="#D7E5DC" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#D7E5DC" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="heroGlow2" cx="15%" cy="85%" r="45%">
+      <stop offset="0%" stop-color="#FE7801" stop-opacity="0.10" />
+      <stop offset="100%" stop-color="#FE7801" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="leafSoft1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#06571A" stop-opacity="0.09" />
+      <stop offset="100%" stop-color="#6F9B8A" stop-opacity="0.03" />
+    </linearGradient>
+    <linearGradient id="leafSoft2" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FE7801" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#C8794A" stop-opacity="0.02" />
+    </linearGradient>
+  </defs>
+
+  <!-- Soft ambient light washes -->
+  <rect width="1440" height="620" fill="url(#heroGlow1)" />
+  <rect width="1440" height="620" fill="url(#heroGlow2)" />
+
+  <!-- Subtle flowing organic curves -->
+  <path d="M-80 490 C 260 390, 580 560, 960 430 C 1220 340, 1360 410, 1520 350 L 1520 650 L -80 650 Z" fill="url(#leafSoft1)" />
+  <path d="M-80 540 C 320 460, 680 600, 1080 470 C 1290 400, 1400 450, 1520 410 L 1520 650 L -80 650 Z" fill="url(#leafSoft2)" />
+
+  <!-- Minimal botanical leaf silhouettes on the right margin -->
+  <g transform="translate(1160, 75)" opacity="0.65">
+    <path d="M120 20 C40 40, 10 120, 45 190 C115 170, 150 95, 120 20 Z" fill="url(#leafSoft1)" />
+    <path d="M120 20 C85 85, 65 135, 45 190" stroke="#06571A" stroke-opacity="0.08" stroke-width="2" stroke-linecap="round" />
+    <path d="M185 110 C125 115, 85 165, 95 225 C155 220, 195 170, 185 110 Z" fill="url(#leafSoft2)" />
+  </g>
+
+  <!-- Subtle geometric coordination rings -->
+  <circle cx="1290" cy="140" r="145" stroke="#06571A" stroke-opacity="0.05" stroke-width="1.5" stroke-dasharray="6 8" />
+  <circle cx="1290" cy="140" r="215" stroke="#6F9B8A" stroke-opacity="0.06" stroke-width="1" />
+</svg>

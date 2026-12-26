@@ -24,10 +24,10 @@ async function connectDatabase() {
   try {
     await prisma.$connect();
     await prisma.$queryRaw`SELECT 1`;
-    logger.info('PostgreSQL database connected successfully.');
+    logger.info('Database connected successfully.');
     return true;
   } catch (error) {
-    logger.error('Failed to connect to PostgreSQL database. Check that PostgreSQL is running and DATABASE_URL is valid.');
+    logger.error('Failed to connect to database. Check that DATABASE_URL is valid.');
     return false;
   }
 }

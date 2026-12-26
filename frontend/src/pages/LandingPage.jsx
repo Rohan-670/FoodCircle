@@ -1,14 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { PageContainer, Card, Badge, Button } from '../components/ui';
+import { useAuth } from '../context/AuthContext';
 import {
   MOCK_METRO_HUBS,
-  MOCK_VERIFIED_FOOD_BANKS,
   MOCK_IMPACT_METRICS,
 } from '../data/mockData';
-import { getStoredDonations, getDonorLeaderboard } from '../data/store';
+import { getStoredDonations, getDonorLeaderboard, getStoredNgos } from '../data/store';
 
 export function LandingPage({ onNavigate }) {
+  const { user } = useAuth();
+  const role = user?.role;
   const [donations, setDonations] = useState(getStoredDonations());
+  const [foodBanks, setFoodBanks] = useState(getStoredNgos());
   const [topDonors, setTopDonors] = useState(() => getDonorLeaderboard('ALL').slice(0, 3));
   const [selectedHub, setSelectedHub] = useState('blr-central');
   const [selectedRadius, setSelectedRadius] = useState('5 km');
@@ -18,6 +21,7 @@ export function LandingPage({ onNavigate }) {
   useEffect(() => {
     const sync = () => {
       setDonations(getStoredDonations());
+      setFoodBanks(getStoredNgos());
       setTopDonors(getDonorLeaderboard('ALL').slice(0, 3));
     };
     sync();
@@ -164,7 +168,7 @@ export function LandingPage({ onNavigate }) {
         <div className="impact-kpi-card">
           <div className="impact-kpi-num">{MOCK_IMPACT_METRICS.activeVolunteers}</div>
           <div className="impact-kpi-sub">Active Couriers</div>
-          <div className="impact-kpi-detail">GPS &amp; QR verified handoffs</div>
+          <div className="impact-kpi-detail">Live GPS route coordination</div>
         </div>
 
         <div className="impact-kpi-card">
@@ -252,31 +256,31 @@ export function LandingPage({ onNavigate }) {
 
         {/* The Old Way vs The New Way Visual Flow Comparison */}
         <div className="grid-2" style={{ gap: '1.25rem' }}>
-          <div style={{ backgroundColor: 'var(--bg-muted)', padding: '1.25rem', borderRadius: 'var(--radius-md)', border: '1px dashed var(--border-color)' }}>
+          <div style={{ backgroundColor: 'var(--bg-muted)', padding: '1.25rem', borderRadius: 'var(--radius-md)', border: '1px dashed var(--border-strong)' }}>
             <strong style={{ fontSize: '0.86rem', color: 'var(--color-saffron)', textTransform: 'uppercase' }}>The Old Way</strong>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.75rem', flexWrap: 'wrap', fontSize: '0.86rem' }}>
-              <span className="badge">Donor</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.75rem', flexWrap: 'wrap', fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
+              <span className="fc-flow-badge">Donor</span>
               <span>→</span>
-              <span className="badge">Phone Calls</span>
+              <span className="fc-flow-badge">Phone Calls</span>
               <span>→</span>
-              <span className="badge">Delays &amp; Confusion</span>
+              <span className="fc-flow-badge">Delays &amp; Confusion</span>
               <span>→</span>
-              <span className="badge" style={{ backgroundColor: '#FEE2E2', color: '#991B1B' }}>Uncertain Delivery</span>
+              <span className="fc-flow-badge fc-flow-badge-danger">Uncertain Delivery</span>
             </div>
           </div>
 
           <div style={{ backgroundColor: 'var(--color-mint)', padding: '1.25rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-mint-border)' }}>
             <strong style={{ fontSize: '0.86rem', color: 'var(--color-forest)', textTransform: 'uppercase' }}>The New Way</strong>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.75rem', flexWrap: 'wrap', fontSize: '0.86rem' }}>
-              <span className="badge" style={{ backgroundColor: '#ffffff' }}>Donor</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.75rem', flexWrap: 'wrap', fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
+              <span className="fc-flow-badge fc-flow-badge-mint">Donor</span>
               <span>→</span>
-              <span className="badge" style={{ backgroundColor: 'var(--color-forest)', color: '#ffffff' }}>Platform</span>
+              <span className="fc-flow-badge fc-flow-badge-forest">Platform</span>
               <span>→</span>
-              <span className="badge" style={{ backgroundColor: '#ffffff' }}>NGO Match</span>
+              <span className="fc-flow-badge fc-flow-badge-mint">NGO Match</span>
               <span>→</span>
-              <span className="badge" style={{ backgroundColor: '#ffffff' }}>Volunteer Assigned</span>
+              <span className="fc-flow-badge fc-flow-badge-mint">Volunteer Assigned</span>
               <span>→</span>
-              <span className="badge" style={{ backgroundColor: 'var(--color-forest)', color: '#ffffff' }}>Confirmed Delivery ✓</span>
+              <span className="fc-flow-badge fc-flow-badge-forest">Confirmed Delivery ✓</span>
             </div>
           </div>
         </div>
@@ -304,9 +308,9 @@ export function LandingPage({ onNavigate }) {
             { step: '2', title: 'Platform Matches', desc: 'Nearby verified NGOs are identified' },
             { step: '3', title: 'NGO Accepts', desc: 'Reviews and confirms allocation' },
             { step: '4', title: 'Volunteer Assigned', desc: 'Courier accepts route for pickup' },
-            { step: '5', title: 'QR Pickup Verified', desc: 'Scans code at donor location' },
+            { step: '5', title: 'Pickup Confirmed', desc: 'Volunteer confirms collection' },
             { step: '6', title: 'Live Telematics', desc: 'Real-time GPS route tracking' },
-            { step: '7', title: 'NGO Receipt Scanned', desc: 'Final QR verification on arrival' },
+            { step: '7', title: 'NGO Receipt Confirmed', desc: 'Confirms safe arrival on site' },
             { step: '8', title: 'Impact Recorded', desc: 'Logged in public audit ledger' },
           ].map((item) => (
             <div
@@ -326,7 +330,7 @@ export function LandingPage({ onNavigate }) {
                   height: '28px',
                   borderRadius: '50%',
                   backgroundColor: 'var(--color-forest)',
-                  color: '#ffffff',
+                  color: 'var(--text-on-forest)',
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -395,7 +399,7 @@ export function LandingPage({ onNavigate }) {
               <div className="pathway-icon-bubble">🛵</div>
               <h3 style={{ fontSize: '1.15rem', marginBottom: '0.35rem' }}>Volunteers</h3>
               <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.45, marginBottom: '0.85rem' }}>
-                Accept delivery tasks, follow live routes, and complete handoffs via single-use QR codes.
+                Accept delivery tasks, follow live routes, and confirm pickups and deliveries directly.
               </p>
             </div>
             <Button
@@ -407,22 +411,24 @@ export function LandingPage({ onNavigate }) {
             </Button>
           </div>
 
-          <div className="pathway-card">
-            <div>
-              <div className="pathway-icon-bubble">🛡️</div>
-              <h3 style={{ fontSize: '1.15rem', marginBottom: '0.35rem' }}>Admins</h3>
-              <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.45, marginBottom: '0.85rem' }}>
-                Verify organization accounts, manage permissions, and review real-time audit logs.
-              </p>
+          {role === 'ADMIN' && (
+            <div className="pathway-card">
+              <div>
+                <div className="pathway-icon-bubble">🛡️</div>
+                <h3 style={{ fontSize: '1.15rem', marginBottom: '0.35rem' }}>Admins</h3>
+                <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.45, marginBottom: '0.85rem' }}>
+                  Verify organization accounts, manage permissions, and review real-time audit logs.
+                </p>
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => onNavigate('admin-dashboard')}
+              >
+                Admin Hub →
+              </Button>
             </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => onNavigate('admin-dashboard')}
-            >
-              Admin Hub →
-            </Button>
-          </div>
+          )}
         </div>
       </section>
 
@@ -560,7 +566,7 @@ export function LandingPage({ onNavigate }) {
           </div>
 
           <div className="grid-3">
-            {MOCK_VERIFIED_FOOD_BANKS.map((fb) => (
+            {foodBanks.map((fb) => (
               <Card
                 key={fb.id}
                 title={fb.name}
@@ -634,7 +640,7 @@ export function LandingPage({ onNavigate }) {
               </div>
               <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
                 <span style={{ color: 'var(--color-saffron)', fontWeight: 700 }}>3.</span>
-                <span><strong>Pickup &amp; Delivery Confirmation:</strong> Single-use cryptographic QR scans</span>
+                <span><strong>Pickup &amp; Delivery Confirmation:</strong> Direct status confirmation at each handover</span>
               </div>
               <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
                 <span style={{ color: 'var(--color-saffron)', fontWeight: 700 }}>4.</span>
@@ -735,8 +741,8 @@ export function LandingPage({ onNavigate }) {
               a: 'FoodCircle calculates an explainable score based on Distance (30%), Food Category (20%), Quantity (20%), Urgency (15%), and NGO Capacity (15%). Matches are never accepted automatically without confirmation.',
             },
             {
-              q: 'How do single-use QR codes verify pickup and delivery?',
-              a: 'Every delivery generates two unique, single-use 256-bit cryptographic tokens. The volunteer confirms pickup at the donor location, and the recipient NGO confirms delivery upon arrival. Replaying tokens is strictly prevented.',
+              q: 'How are food pickups and deliveries tracked?',
+              a: 'Volunteers can optionally share their real-time device GPS location on the interactive map and update delivery stages from pickup to confirmed drop-off at the NGO.',
             },
             {
               q: 'How are organizations verified on the platform?',

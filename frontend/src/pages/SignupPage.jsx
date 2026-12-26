@@ -39,18 +39,21 @@ export function SignupPage({ onNavigate }) {
     e.preventDefault();
     const nextErrors = {};
     if (!form.email.includes('@')) nextErrors.email = 'Enter a valid email address.';
-    if (form.password.length < 8)
+    if (form.password.length < 8) {
       nextErrors.password = 'Password must be at least 8 characters.';
-    if (!form.phone.trim()) nextErrors.phone = 'Phone number is required.';
-    if (role !== 'NGO' && !form.fullName.trim())
+    } else if (!/[A-Za-z]/.test(form.password) || !/[0-9]/.test(form.password)) {
+      nextErrors.password = 'Password must contain at least one letter and one number.';
+    }
+    if (form.phone.trim().length < 7) nextErrors.phone = 'Enter a valid phone number (at least 7 digits).';
+    if (role !== 'NGO' && form.fullName.trim().length < 2)
       nextErrors.fullName = 'Full name is required.';
-    if ((role === 'DONOR' || role === 'NGO') && !form.organizationName.trim())
+    if ((role === 'DONOR' || role === 'NGO') && form.organizationName.trim().length < 2)
       nextErrors.organizationName = 'Organization name is required.';
-    if (role === 'NGO' && !form.contactPerson.trim())
+    if (role === 'NGO' && form.contactPerson.trim().length < 2)
       nextErrors.contactPerson = 'Contact person is required.';
-    if (!form.address.trim() && role !== 'VOLUNTEER')
-      nextErrors.address = 'Address is required.';
-    if ((role === 'NGO' || role === 'VOLUNTEER') && !form.serviceArea.trim())
+    if (role !== 'VOLUNTEER' && form.address.trim().length < 5)
+      nextErrors.address = 'Address must be at least 5 characters.';
+    if ((role === 'NGO' || role === 'VOLUNTEER') && form.serviceArea.trim().length < 2)
       nextErrors.serviceArea = 'Service area is required.';
 
     if (Object.keys(nextErrors).length > 0) {
@@ -66,7 +69,17 @@ export function SignupPage({ onNavigate }) {
       else if (targetRole === 'VOLUNTEER') onNavigate('volunteer-dashboard');
       else onNavigate('donor-dashboard');
     } catch (err) {
-      setErrors({ email: err.message || 'Registration failed.' });
+      const apiFieldErrors = {};
+      if (Array.isArray(err.errors)) {
+        for (const issue of err.errors) {
+          if (issue.field) apiFieldErrors[issue.field] = issue.message;
+        }
+      }
+      setErrors(
+        Object.keys(apiFieldErrors).length > 0
+          ? apiFieldErrors
+          : { email: err.message || 'Registration failed. Please check your details.' }
+      );
     } finally {
       setLoading(false);
     }
@@ -118,7 +131,7 @@ export function SignupPage({ onNavigate }) {
                   value={form.organizationName}
                   onChange={handleChange}
                   error={errors.organizationName}
-                  placeholder="e.g. Mercy Community Kitchen"
+                  placeholder="e.g. Asha Kiran Food Relief Hub"
                   required
                 />
                 <Input
@@ -216,7 +229,7 @@ export function SignupPage({ onNavigate }) {
                   value={form.address}
                   onChange={handleChange}
                   error={errors.address}
-                  placeholder="15 Hope Shelter Lane, Central Ward"
+                  placeholder="18 St. Marks Road, Central Ward"
                   required
                 />
               </>

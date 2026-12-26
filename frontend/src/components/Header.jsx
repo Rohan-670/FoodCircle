@@ -4,14 +4,14 @@ import { useAuth } from '../context/AuthContext';
 import { Button } from './ui';
 import Logo from './Logo';
 
-const NAV_ITEMS = [
-  { id: 'landing', label: 'Home', icon: '🏠', desc: 'Overview & live food locator' },
-  { id: 'listings', label: 'Surplus Catalog', icon: '📦', desc: 'Browse available food batches' },
-  { id: 'donor-dashboard', label: 'Donate Food', icon: '🍲', desc: 'Publish surplus & manage claims' },
-  { id: 'ngo-dashboard', label: 'NGO Portal', icon: '🤝', desc: 'Matched allocations & requests' },
-  { id: 'volunteer-dashboard', label: 'Live Tracking', icon: '🛵', desc: 'Real-time map & QR handoff' },
-  { id: 'leaderboard', label: 'Leaderboard', icon: '🏆', desc: 'Top surplus food donors' },
-  { id: 'admin-dashboard', label: 'Governance', icon: '🛡️', desc: 'Verifications & audit trail' },
+const ALL_NAV_ITEMS = [
+  { id: 'landing', label: 'Home', icon: '🏠', desc: 'Overview & live food locator', roles: null },
+  { id: 'listings', label: 'Surplus Catalog', icon: '📦', desc: 'Browse available food batches', roles: null },
+  { id: 'donor-dashboard', label: 'Donate Food', icon: '🍲', desc: 'Publish surplus & manage claims', roles: ['DONOR', 'ADMIN'] },
+  { id: 'ngo-dashboard', label: 'NGO Portal', icon: '🤝', desc: 'Matched allocations & requests', roles: ['NGO', 'ADMIN'] },
+  { id: 'volunteer-dashboard', label: 'Live Tracking', icon: '🛵', desc: 'Real-time map & live GPS', roles: ['VOLUNTEER', 'ADMIN'] },
+  { id: 'leaderboard', label: 'Leaderboard', icon: '🏆', desc: 'Top surplus food donors', roles: null },
+  { id: 'admin-dashboard', label: 'Admin Panel', icon: '🛡️', desc: 'Verifications & audit trail', roles: ['ADMIN'] },
 ];
 
 export function Header({ currentPage, onNavigate }) {
@@ -20,7 +20,11 @@ export function Header({ currentPage, onNavigate }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
 
-  const activeItem = NAV_ITEMS.find((i) => i.id === currentPage);
+  const visibleNavItems = ALL_NAV_ITEMS.filter(
+    (item) => !item.roles || (user && item.roles.includes(user.role))
+  );
+
+  const activeItem = ALL_NAV_ITEMS.find((i) => i.id === currentPage);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -141,7 +145,7 @@ export function Header({ currentPage, onNavigate }) {
                 aria-label="Main navigation menu"
               >
                 <div className="fc-menu-header">Navigation</div>
-                {NAV_ITEMS.map((item) => {
+                {visibleNavItems.map((item) => {
                   const isActive = currentPage === item.id;
                   return (
                     <button

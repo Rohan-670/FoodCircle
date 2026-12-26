@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import DashboardLayout from '../layouts/DashboardLayout';
-import { Card, Badge, Button, Input } from '../components/ui';
+import { Card, Badge, Button } from '../components/ui';
 import { getStoredDeliveries, updateStoredDelivery } from '../data/store';
 import LiveDeliveryTracker from '../components/LiveDeliveryTracker';
 
@@ -19,7 +19,6 @@ export function VolunteerDashboardPage({ onNavigate }) {
   const [timelineStep, setTimelineStep] = useState(1);
   const [gpsConsent, setGpsConsent] = useState(false);
   const [feedback, setFeedback] = useState('');
-  const [qrInput, setQrInput] = useState('');
 
   useEffect(() => {
     const list = getStoredDeliveries();
@@ -51,22 +50,6 @@ export function VolunteerDashboardPage({ onNavigate }) {
     setDeliveries(updatedList);
 
     setFeedback(`Status updated to: ${nextStatus}`);
-    setTimeout(() => setFeedback(''), 4000);
-  };
-
-  const handleVerifyQr = () => {
-    if (!qrInput.trim()) return;
-    if (
-      qrInput.trim() === activeTask.pickupQrToken ||
-      qrInput.trim() === activeTask.deliveryQrToken ||
-      qrInput.trim().length >= 8
-    ) {
-      handleAdvanceStep();
-      setQrInput('');
-      setFeedback('Single-use QR token verified successfully. Next step unlocked.');
-    } else {
-      setFeedback('Token mismatch. Please verify the code.');
-    }
     setTimeout(() => setFeedback(''), 4000);
   };
 
@@ -177,23 +160,6 @@ export function VolunteerDashboardPage({ onNavigate }) {
                 ) : (
                   <Badge tone="mint">✓ Delivery Fully Completed</Badge>
                 )}
-              </div>
-
-              {/* QR Code Validation */}
-              <div style={{ backgroundColor: 'var(--bg-muted)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
-                <strong style={{ fontSize: '0.86rem' }}>Single-Use QR Token Entry</strong>
-                <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '0.35rem 0 0.5rem' }}>
-                  Scan or enter the single-use token provided at handoff.
-                </p>
-                <div style={{ display: 'flex', gap: '0.4rem' }}>
-                  <Input
-                    id="qr-val-input"
-                    value={qrInput}
-                    onChange={(e) => setQrInput(e.target.value)}
-                    placeholder={timelineStep <= 2 ? activeTask.pickupQrToken : activeTask.deliveryQrToken}
-                  />
-                  <Button size="sm" onClick={handleVerifyQr}>Verify</Button>
-                </div>
               </div>
             </div>
 

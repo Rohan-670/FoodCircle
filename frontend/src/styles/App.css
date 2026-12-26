@@ -5,6 +5,12 @@
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  background-color: var(--bg-page);
+  background-image: url('/images/page-bg.svg'), url('/images/food-pattern.svg');
+  background-size: cover, 240px 240px;
+  background-attachment: fixed, scroll;
+  background-position: center, 0 0;
+  background-repeat: no-repeat, repeat;
 }
 
 .site-header {
@@ -738,19 +744,22 @@
 
 /* Dot Grid Hero Background */
 .hero-dot-grid {
-  background-image: radial-gradient(var(--border-strong) 1px, transparent 1px);
-  background-size: 20px 20px;
+  background-image: url('/images/hero-bg.svg'), url('/images/food-pattern.svg');
+  background-size: cover, 220px 220px;
+  background-position: center right, 0 0;
+  background-repeat: no-repeat, repeat;
   position: relative;
 }
 
 .hero-banner-accent {
-  background: linear-gradient(135deg, rgba(6, 87, 26, 0.06) 0%, rgba(254, 120, 1, 0.04) 100%);
+  background-color: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
   padding: 2.25rem;
   margin-bottom: 2.5rem;
   position: relative;
   overflow: hidden;
+  box-shadow: var(--shadow-sm);
 }
 
 .hero-banner-accent::before {
@@ -900,7 +909,10 @@
 }
 
 .geo-locator-header {
-  background: linear-gradient(135deg, var(--color-forest) 0%, #0a4f1a 100%);
+  background-color: #06571a;
+  background-image: url('/images/locator-bg.svg');
+  background-size: cover;
+  background-position: center;
   color: #ffffff;
   border-radius: var(--radius-md);
   padding: 1.25rem 1.5rem;
@@ -1348,4 +1360,45 @@
   .fc-menu-dropdown {
     width: 260px;
   }
+}
+
+
+/* ==========================================================================
+   Theme-Aware Comparison Flow Badges (Light & Dark Mode Contrast Safe)
+   ========================================================================== */
+.fc-flow-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.72rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.8rem;
+  font-weight: 600;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  line-height: 1.25;
+}
+
+.fc-flow-badge-mint {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border-color: var(--color-mint-border);
+}
+
+.fc-flow-badge-forest {
+  background-color: var(--color-forest);
+  color: var(--text-on-forest);
+  border-color: var(--color-forest);
+}
+
+.fc-flow-badge-danger {
+  background-color: #fee2e2;
+  color: #991b1b;
+  border-color: #fecaca;
+}
+
+[data-theme='dark'] .fc-flow-badge-danger {
+  background-color: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.45);
 }

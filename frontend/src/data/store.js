@@ -7,11 +7,14 @@ import {
   DONOR_BASELINE_LEDGER,
 } from './mockData.js';
 
-const DONATIONS_KEY = 'fc_donations_v2';
-const REQUESTS_KEY = 'fc_requests_v2';
-const DELIVERIES_KEY = 'fc_deliveries_v2';
-const VERIFICATIONS_KEY = 'fc_verifications_v2';
-const AUDIT_LOGS_KEY = 'fc_audit_logs_v2';
+const DONATIONS_KEY = 'fc_donations_v5';
+const REQUESTS_KEY = 'fc_requests_v5';
+const DELIVERIES_KEY = 'fc_deliveries_v5';
+const VERIFICATIONS_KEY = 'fc_verifications_v5';
+const AUDIT_LOGS_KEY = 'fc_audit_logs_v5';
+const LEADERBOARD_KEY = 'fc_leaderboard_v5';
+const NGOS_KEY = 'fc_ngos_v5';
+const DB_SYNC_FLAG_KEY = 'fc_db_synced_v5';
 
 function loadOrInit(key, defaultData) {
   try {
@@ -32,15 +35,6 @@ function save(key, data) {
   } catch {
     // fallback
   }
-}
-
-function generateSecureToken(prefix) {
-  const chars = 'abcdef0123456789';
-  let hex = '';
-  for (let i = 0; i < 16; i += 1) {
-    hex += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return `${prefix}_${hex}`;
 }
 
 export function getStoredDonations() {
@@ -75,7 +69,7 @@ export function getStoredRequests() {
       id: 'req-1',
       donationId: 'fc-batch-101',
       batch: 'Vegetable Pulao & Lentil Curry Trays',
-      ngoName: 'Mercy Community Kitchen & Shelter',
+      ngoName: 'Asha Kiran Food Relief Hub',
       servings: 65,
       sla: '~25 mins',
       status: 'PENDING',
@@ -141,8 +135,6 @@ export function createDeliveryFromAcceptance(donation, ngoName) {
     category: donation.category,
     status: 'PENDING_VOLUNTEER',
     timelineStep: 0,
-    pickupQrToken: generateSecureToken('fc_qr_pickup'),
-    deliveryQrToken: generateSecureToken('fc_qr_delivery'),
   };
 
   const updated = [newTask, ...deliveries];
@@ -237,10 +229,22 @@ export function getDynamicNgoRecommendations() {
  * Automatically incorporates new batches posted by any donor organization.
  */
 export function getDonorLeaderboard(categoryFilter = 'ALL') {
+  const dbSynced = loadOrInit(DB_SYNC_FLAG_KEY, false);
+  const dbLeaders = loadOrInit(LEADERBOARD_KEY, null);
+  if (dbSynced && Array.isArray(dbLeaders) && dbLeaders.length > 0) {
+    const filtered =
+      categoryFilter === 'ALL'
+        ? dbLeaders
+        : dbLeaders.filter((item) => item.primaryCategory === categoryFilter);
+    return filtered
+      .sort((a, b) => b.totalServings - a.totalServings || b.totalKg - a.totalKg)
+      .map((item, idx) => ({ ...item, rank: idx + 1 }));
+  }
+
   const donations = getStoredDonations();
   const map = new Map();
 
-  // Seed baseline verified contributors
+  // Baseline verified contributors used only before first DB hydration
   for (const entry of DONOR_BASELINE_LEDGER) {
     if (categoryFilter !== 'ALL' && entry.primaryCategory !== categoryFilter) {
       continue;
@@ -294,4 +298,56 @@ export function getDonorLeaderboard(categoryFilter = 'ALL') {
       ...item,
       rank: idx + 1,
     }));
+}
+
+export function getStoredNgos() {
+  return loadOrInit(NGOS_KEY, VERIFIED_FOOD_BANKS);
+}
+
+/**
+ * Hydrates frontend store directly from the live SQLite database via /api/v1/catalog/*.
+ */
+export async function syncFromDatabase() {
+  if (typeof window === 'undefined' || typeof fetch !== 'function') return false;
+  try {
+    const [donRes, delRes, reqRes, ngoRes, lbRes] = await Promise.all([
+      fetch('/api/v1/catalog/donations'),
+      fetch('/api/v1/catalog/deliveries'),
+      fetch('/api/v1/catalog/requests'),
+      fetch('/api/v1/catalog/ngos'),
+      fetch('/api/v1/catalog/leaderboard'),
+    ]);
+
+    if (!donRes.ok || !lbRes.ok) return false;
+
+    const [donJson, delJson, reqJson, ngoJson, lbJson] = await Promise.all([
+      donRes.json(),
+      delRes.ok ? delRes.json() : Promise.resolve(null),
+      reqRes.ok ? reqRes.json() : Promise.resolve(null),
+      ngoRes.ok ? ngoRes.json() : Promise.resolve(null),
+      lbRes.json(),
+    ]);
+
+    if (donJson?.data?.donations?.length) {
+      save(DONATIONS_KEY, donJson.data.donations);
+    }
+    if (delJson?.data?.deliveries?.length) {
+      save(DELIVERIES_KEY, delJson.data.deliveries);
+    }
+    if (reqJson?.data?.requests?.length) {
+      save(REQUESTS_KEY, reqJson.data.requests);
+    }
+    if (ngoJson?.data?.ngos?.length) {
+      save(NGOS_KEY, ngoJson.data.ngos);
+    }
+    if (lbJson?.data?.leaderboard?.length) {
+      save(LEADERBOARD_KEY, lbJson.data.leaderboard);
+      save(DB_SYNC_FLAG_KEY, true);
+    }
+
+    window.dispatchEvent(new CustomEvent('fc-store-updated', { detail: { key: 'db_sync' } }));
+    return true;
+  } catch {
+    return false;
+  }
 }

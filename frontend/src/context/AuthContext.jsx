@@ -3,40 +3,32 @@ import * as authService from '../services/authService';
 
 const AuthContext = createContext(null);
 
-const DEFAULT_USERS = {
-  'donor@saffron.com': {
-    id: 'user-donor-1',
-    fullName: 'Ananya Sharma',
-    email: 'donor@saffron.com',
-    role: 'DONOR',
-    organizationName: 'Saffron Courtyard Banquets',
-    address: '42 Residency Road, Central Ward, Bengaluru',
-  },
-  'ngo@mercy.org': {
-    id: 'user-ngo-1',
-    fullName: 'Rohan Mehta',
-    email: 'ngo@mercy.org',
-    role: 'NGO',
-    organizationName: 'Mercy Community Kitchen & Shelter',
-    address: '15 Hope Shelter Lane, Central Ward, Bengaluru',
-  },
-  'volunteer@express.com': {
-    id: 'user-vol-1',
-    fullName: 'Charlie Verma',
-    email: 'volunteer@express.com',
-    role: 'VOLUNTEER',
-    organizationName: 'Central Ward Volunteer Courier',
-    address: 'Central Ward, Bengaluru',
-  },
-  'admin@foodcircle.org': {
-    id: 'user-admin-1',
-    fullName: 'System Administrator',
-    email: 'admin@foodcircle.org',
-    role: 'ADMIN',
-    organizationName: 'FoodCircle Governance',
-    address: 'Platform Operations Center',
-  },
-};
+function normalizeUser(apiUser) {
+  if (!apiUser) return null;
+  const org =
+    apiUser.organizationName ||
+    apiUser.donorProfile?.organizationName ||
+    apiUser.ngoProfile?.organizationName ||
+    (apiUser.role === 'ADMIN' ? 'FoodCircle Governance' : undefined);
+  const address =
+    apiUser.address ||
+    apiUser.donorProfile?.address ||
+    apiUser.ngoProfile?.address ||
+    apiUser.volunteerProfile?.address ||
+    '';
+  const serviceArea =
+    apiUser.serviceArea ||
+    apiUser.ngoProfile?.serviceArea ||
+    apiUser.volunteerProfile?.serviceArea ||
+    '';
+
+  return {
+    ...apiUser,
+    organizationName: org,
+    address,
+    serviceArea,
+  };
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -46,24 +38,19 @@ export function AuthProvider({ children }) {
     try {
       const data = await authService.getProfile();
       if (data?.user) {
-        setUser(data.user);
-        localStorage.setItem('foodcircle_session', JSON.stringify(data.user));
+        const normalized = normalizeUser(data.user);
+        setUser(normalized);
+        localStorage.setItem('foodcircle_session', JSON.stringify(normalized));
+        setIsLoading(false);
         return;
       }
     } catch {
-      // Backend offline or unauthenticated
+      // Not authenticated via HTTP-only cookie
     }
 
-    try {
-      const stored = localStorage.getItem('foodcircle_session');
-      if (stored) {
-        setUser(JSON.parse(stored));
-      }
-    } catch {
-      setUser(null);
-    } finally {
-      setIsLoading(false);
-    }
+    setUser(null);
+    localStorage.removeItem('foodcircle_session');
+    setIsLoading(false);
   }, []);
 
   useEffect(() => {
@@ -71,71 +58,77 @@ export function AuthProvider({ children }) {
   }, [loadSession]);
 
   const register = async (formData) => {
-    try {
-      const data = await authService.register(formData);
-      if (data?.user) {
-        setUser(data.user);
-        localStorage.setItem('foodcircle_session', JSON.stringify(data.user));
-        return data.user;
-      }
-    } catch {
-      // Graceful fallback to client session
-    }
+    const role = formData.role || 'DONOR';
+    let payload;
 
-    const newUser = {
-      id: `usr-${Date.now()}`,
-      fullName: formData.fullName || formData.contactPerson || 'Platform User',
-      email: formData.email,
-      role: formData.role || 'DONOR',
-      organizationName: formData.organizationName || formData.fullName,
-      address: formData.address || '',
-      phone: formData.phone || '',
-    };
-    setUser(newUser);
-    localStorage.setItem('foodcircle_session', JSON.stringify(newUser));
-    return newUser;
-  };
-
-  const login = async (credentials) => {
-    try {
-      const data = await authService.login(credentials);
-      if (data?.user) {
-        setUser(data.user);
-        localStorage.setItem('foodcircle_session', JSON.stringify(data.user));
-        return data.user;
-      }
-    } catch {
-      // Graceful fallback to matching user
-    }
-
-    const email = credentials.email.toLowerCase();
-    let matchedUser = DEFAULT_USERS[email];
-    if (!matchedUser) {
-      // Match by role substring or create session
-      let role = 'DONOR';
-      if (email.includes('ngo')) role = 'NGO';
-      else if (email.includes('vol')) role = 'VOLUNTEER';
-      else if (email.includes('admin')) role = 'ADMIN';
-
-      matchedUser = {
-        id: `usr-${Date.now()}`,
-        fullName: credentials.email.split('@')[0],
-        email: credentials.email,
-        role,
-        organizationName: role === 'DONOR' ? 'Saffron Courtyard Banquets' : role === 'NGO' ? 'Mercy Community Kitchen' : 'Community Volunteer',
+    if (role === 'DONOR') {
+      payload = {
+        role: 'DONOR',
+        fullName: formData.fullName?.trim(),
+        email: formData.email?.trim().toLowerCase(),
+        password: formData.password,
+        phone: formData.phone?.trim(),
+        organizationName: formData.organizationName?.trim(),
+        businessType: formData.businessType?.trim() || 'General',
+        address: formData.address?.trim(),
+      };
+    } else if (role === 'NGO') {
+      payload = {
+        role: 'NGO',
+        organizationName: formData.organizationName?.trim(),
+        contactPerson: formData.contactPerson?.trim(),
+        email: formData.email?.trim().toLowerCase(),
+        password: formData.password,
+        phone: formData.phone?.trim(),
+        address: formData.address?.trim(),
+        serviceArea: formData.serviceArea?.trim(),
+      };
+    } else {
+      payload = {
+        role: 'VOLUNTEER',
+        fullName: formData.fullName?.trim(),
+        email: formData.email?.trim().toLowerCase(),
+        password: formData.password,
+        phone: formData.phone?.trim(),
+        serviceArea: formData.serviceArea?.trim() || undefined,
+        address: formData.address?.trim() || undefined,
+        isAvailable: formData.availability !== 'UNAVAILABLE',
       };
     }
 
-    setUser(matchedUser);
-    localStorage.setItem('foodcircle_session', JSON.stringify(matchedUser));
-    return matchedUser;
+    // Store strictly in the real SQLite database via /api/v1/auth/register
+    const data = await authService.register(payload);
+    if (!data?.user) {
+      throw new Error('Registration did not return a valid user record.');
+    }
+
+    const normalized = normalizeUser(data.user);
+    setUser(normalized);
+    localStorage.setItem('foodcircle_session', JSON.stringify(normalized));
+    return normalized;
+  };
+
+  const login = async (credentials) => {
+    // Authenticate strictly against the real SQLite database via /api/v1/auth/login
+    const data = await authService.login({
+      email: credentials.email?.trim().toLowerCase(),
+      password: credentials.password,
+    });
+    if (!data?.user) {
+      throw new Error('Invalid email or password.');
+    }
+
+    const normalized = normalizeUser(data.user);
+    setUser(normalized);
+    localStorage.setItem('foodcircle_session', JSON.stringify(normalized));
+    return normalized;
   };
 
   const logout = async () => {
     try {
       await authService.logout();
     } catch {
-      // ignore offline error
+      // ignore network error on sign out
     } finally {
       setUser(null);
       localStorage.removeItem('foodcircle_session');
@@ -143,21 +136,14 @@ export function AuthProvider({ children }) {
   };
 
   const updateProfile = async (updates) => {
-    try {
-      const data = await authService.updateProfile(updates);
-      if (data?.user) {
-        setUser(data.user);
-        localStorage.setItem('foodcircle_session', JSON.stringify(data.user));
-        return data.user;
-      }
-    } catch {
-      // fallback
+    const data = await authService.updateProfile(updates);
+    if (data?.user) {
+      const normalized = normalizeUser(data.user);
+      setUser(normalized);
+      localStorage.setItem('foodcircle_session', JSON.stringify(normalized));
+      return normalized;
     }
-
-    const updated = { ...user, ...updates };
-    setUser(updated);
-    localStorage.setItem('foodcircle_session', JSON.stringify(updated));
-    return updated;
+    return user;
   };
 
   return (

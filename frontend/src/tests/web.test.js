@@ -36,8 +36,7 @@ test('Web Frontend Validation & Security Suite', async (t) => {
     }
   });
 
-  await t.test('3. Enforces delivery lifecycle progression, coordinates & single-use QR uniqueness', () => {
-    const tokens = new Set();
+  await t.test('3. Enforces delivery lifecycle progression & valid coordinates', () => {
     const validStates = [
       'ACCEPTED',
       'PENDING_VOLUNTEER',
@@ -53,16 +52,6 @@ test('Web Frontend Validation & Security Suite', async (t) => {
       assert.equal(typeof task.pickupLng, 'number');
       assert.equal(typeof task.deliveryLat, 'number');
       assert.equal(typeof task.deliveryLng, 'number');
-
-      assert.ok(task.pickupQrToken, `Missing pickup QR for ${task.id}`);
-      assert.ok(task.deliveryQrToken, `Missing delivery QR for ${task.id}`);
-      assert.notEqual(task.pickupQrToken, task.deliveryQrToken, 'Tokens must be distinct');
-
-      assert.ok(!tokens.has(task.pickupQrToken), 'Duplicate pickup token detected');
-      tokens.add(task.pickupQrToken);
-
-      assert.ok(!tokens.has(task.deliveryQrToken), 'Duplicate delivery token detected');
-      tokens.add(task.deliveryQrToken);
     }
   });
 

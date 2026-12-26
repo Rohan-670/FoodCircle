@@ -117,6 +117,10 @@ prisma.verificationRecord.create = async ({ data }) => {
 };
 prisma.verificationRecord.findMany = async ({ skip = 0, take = 20 }) =>
   store.verificationRecords.slice(skip, skip + take);
+prisma.volunteerProfile = {
+  ...(prisma.volunteerProfile || {}),
+  count: async () => 0,
+};
 prisma.verificationRecord.count = async () => store.verificationRecords.length;
 
 prisma.donationReport.create = async ({ data }) => {

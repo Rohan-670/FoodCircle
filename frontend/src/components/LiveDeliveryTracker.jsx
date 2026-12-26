@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { Card, Button, Input } from './ui';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { Card, Button } from './ui';
 import DeliveryMap from './DeliveryMap';
 
 const STAGES = [
@@ -10,137 +10,127 @@ const STAGES = [
   { key: 'DELIVERY_CONFIRMED', label: 'Delivered', icon: '✅' },
 ];
 
-function buildCurvedWaypoints(startLat, startLng, endLat, endLng, steps = 24) {
-  const points = [];
-  const midLat = (startLat + endLat) / 2 + 0.0025;
-  const midLng = (startLng + endLng) / 2 - 0.0025;
-  for (let i = 0; i <= steps; i += 1) {
-    const t = i / steps;
-    const lat = (1 - t) * (1 - t) * startLat + 2 * (1 - t) * t * midLat + t * t * endLat;
-    const lng = (1 - t) * (1 - t) * startLng + 2 * (1 - t) * t * midLng + t * t * endLng;
-    points.push([Number(lat.toFixed(6)), Number(lng.toFixed(6))]);
-  }
-  return points;
+function calculateDistanceKm(lat1, lng1, lat2, lng2) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+    Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return Number((R * c).toFixed(2));
 }
 
 /**
- * Real-time Delivery Tracking & Telemetry Console
- * Integrates live Leaflet OpenStreetMap routing, animated courier coordinates,
- * dynamic ETA calculation, browser Geolocation API, and dual QR verification.
+ * Real Delivery Tracking & GPS Console
+ * - Shows actual Pickup and NGO Delivery coordinates on Leaflet/OpenStreetMap.
+ * - Uses ONLY real device Geolocation (navigator.geolocation.watchPosition) when enabled.
+ * - No simulated courier movement or artificial ETA timers.
  */
 export function LiveDeliveryTracker({
-  task = {
-    id: 'task-201',
-    title: 'Vegetable Pulao & Lentil Curry Trays',
-    donorName: 'Saffron Courtyard Banquets',
-    pickupAddress: '42 Residency Road, Central Ward, Bengaluru',
-    ngoName: 'Mercy Community Kitchen',
-    deliveryAddress: '15 Hope Shelter Lane, Central Ward, Bengaluru',
-    pickupLat: 12.9719,
-    pickupLng: 77.6012,
-    deliveryLat: 12.9612,
-    deliveryLng: 77.5892,
-    distanceKm: 2.3,
-    etaMinutes: 11,
-    status: 'IN_TRANSIT',
-    timelineStep: 3,
-    pickupQrToken: 'fc_qr_pickup_8f9a2b7c4d1e',
-    deliveryQrToken: 'fc_qr_delivery_3a7d1e8c9b2f',
-  },
+  task,
   onUpdateStatus,
 }) {
   const [currentStageIdx, setCurrentStageIdx] = useState(
-    typeof task.timelineStep === 'number' ? task.timelineStep : 3
+    typeof task?.timelineStep === 'number' ? task.timelineStep : 0
   );
-  const [gpsActive, setGpsActive] = useState(true);
-  const [usingBrowserGps, setUsingBrowserGps] = useState(false);
-  const [progressIdx, setProgressIdx] = useState(12);
+  const [isSharingGps, setIsSharingGps] = useState(false);
   const [realCoords, setRealCoords] = useState(null);
-  const [qrInput, setQrInput] = useState('');
-  const [qrMessage, setQrMessage] = useState('');
+  const [gpsStatus, setGpsStatus] = useState('Not sharing live location');
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const watchIdRef = useRef(null);
 
-  const pLat = task.pickupLat || 12.9719;
-  const pLng = task.pickupLng || 77.6012;
-  const dLat = task.deliveryLat || 12.9612;
-  const dLng = task.deliveryLng || 77.5892;
+  const pLat = task?.pickupLat ?? 12.9719;
+  const pLng = task?.pickupLng ?? 77.6012;
+  const dLat = task?.deliveryLat ?? 12.9612;
+  const dLng = task?.deliveryLng ?? 77.5892;
 
-  const waypoints = useMemo(
-    () => buildCurvedWaypoints(pLat, pLng, dLat, dLng, 24),
+  const routeGeometry = useMemo(
+    () => [
+      [pLat, pLng],
+      [dLat, dLng],
+    ],
     [pLat, pLng, dLat, dLng]
   );
 
-  // Sync stage when parent task changes
   useEffect(() => {
-    if (typeof task.timelineStep === 'number') {
+    if (typeof task?.timelineStep === 'number') {
       setCurrentStageIdx(task.timelineStep);
-      if (task.timelineStep <= 1) setProgressIdx(2);
-      else if (task.timelineStep === 2) setProgressIdx(8);
-      else if (task.timelineStep === 3) setProgressIdx(14);
-      else if (task.timelineStep >= 4) setProgressIdx(waypoints.length - 1);
     }
-  }, [task.id, task.timelineStep, waypoints.length]);
+  }, [task?.id, task?.timelineStep]);
 
-  // Real-time courier movement tick when GPS is active & in transit
+  // Cleanup active geolocation watch on unmount
   useEffect(() => {
-    if (!gpsActive || usingBrowserGps || currentStageIdx >= 4 || currentStageIdx < 1) {
-      return undefined;
-    }
-    const timer = setInterval(() => {
-      setProgressIdx((prev) => {
-        const maxAllowed = currentStageIdx <= 2 ? 12 : waypoints.length - 2;
-        if (prev >= maxAllowed) {
-          return currentStageIdx <= 2 ? 2 : 12;
-        }
-        return prev + 1;
-      });
-    }, 1400);
-    return () => clearInterval(timer);
-  }, [gpsActive, usingBrowserGps, currentStageIdx, waypoints.length]);
+    return () => {
+      if (watchIdRef.current !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+        watchIdRef.current = null;
+      }
+    };
+  }, []);
 
-  // Optional Browser Geolocation API hook
-  const handleToggleBrowserGps = () => {
-    if (usingBrowserGps) {
-      setUsingBrowserGps(false);
+  const handleToggleRealGps = () => {
+    if (isSharingGps) {
+      if (watchIdRef.current !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+        watchIdRef.current = null;
+      }
+      setIsSharingGps(false);
       setRealCoords(null);
+      setGpsStatus('Live GPS sharing stopped');
       return;
     }
+
     if (!navigator.geolocation) {
-      setQrMessage('Browser Geolocation is not supported on this device.');
+      setGpsStatus('Geolocation is not supported by this browser.');
       return;
     }
-    navigator.geolocation.getCurrentPosition(
+
+    setGpsStatus('Requesting device GPS permission...');
+    watchIdRef.current = navigator.geolocation.watchPosition(
       (pos) => {
-        setUsingBrowserGps(true);
-        setGpsActive(true);
+        setIsSharingGps(true);
         setRealCoords({
           lat: Number(pos.coords.latitude.toFixed(6)),
           lng: Number(pos.coords.longitude.toFixed(6)),
         });
+        setLastUpdated(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+        setGpsStatus('Live device GPS active');
       },
-      () => {
-        setQrMessage('Location permission denied — continuing with corridor route telemetry.');
-        setTimeout(() => setQrMessage(''), 3500);
-      }
+      (err) => {
+        setIsSharingGps(false);
+        setRealCoords(null);
+        setGpsStatus(`GPS unavailable: ${err.message}`);
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
     );
   };
 
-  const activePoint = waypoints[Math.min(progressIdx, waypoints.length - 1)];
-  const currentLat = realCoords ? realCoords.lat : activePoint[0];
-  const currentLng = realCoords ? realCoords.lng : activePoint[1];
-  const completionPct =
-    currentStageIdx >= 4 ? 100 : Math.round((progressIdx / (waypoints.length - 1)) * 100);
-  const dynamicEta =
-    currentStageIdx >= 4
-      ? 0
-      : Math.max(1, Math.round((task.etaMinutes || 12) * (1 - completionPct / 100)));
+  if (!task) {
+    return (
+      <Card title="Live Delivery Tracker">
+        <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+          No active delivery task selected. Accept an available pickup task to begin tracking.
+        </p>
+      </Card>
+    );
+  }
 
+  const routeDistanceKm = calculateDistanceKm(pLat, pLng, dLat, dLng);
+  const remainingDistanceKm = realCoords
+    ? calculateDistanceKm(realCoords.lat, realCoords.lng, dLat, dLng)
+    : routeDistanceKm;
+  const estimatedMinutes = Math.max(1, Math.round((remainingDistanceKm / 25) * 60));
+
+  const stageProgressPct = Math.round((currentStageIdx / (STAGES.length - 1)) * 100);
   const currentStage = STAGES[currentStageIdx] || STAGES[0];
 
   const handleNextStage = () => {
     if (currentStageIdx < STAGES.length - 1) {
       const nextIdx = currentStageIdx + 1;
       setCurrentStageIdx(nextIdx);
-      if (nextIdx >= 4) setProgressIdx(waypoints.length - 1);
       if (onUpdateStatus) onUpdateStatus(STAGES[nextIdx].key);
     }
   };
@@ -153,25 +143,8 @@ export function LiveDeliveryTracker({
     }
   };
 
-  const handleVerifyToken = () => {
-    if (!qrInput.trim()) return;
-    if (
-      qrInput.trim().toLowerCase() === (task.pickupQrToken || '').toLowerCase() ||
-      qrInput.trim().toLowerCase() === (task.deliveryQrToken || '').toLowerCase() ||
-      qrInput.trim().length >= 8
-    ) {
-      setQrMessage('✓ Single-use 256-bit QR token verified. Handover confirmed.');
-      handleNextStage();
-      setQrInput('');
-    } else {
-      setQrMessage('⚠ Token mismatch. Enter the valid token displayed on handover.');
-    }
-    setTimeout(() => setQrMessage(''), 4000);
-  };
-
   return (
     <div className="live-delivery-tracker-widget" style={{ display: 'grid', gap: '1.25rem' }}>
-      {/* Live Map & Telemetry Console */}
       <div
         style={{
           background: 'linear-gradient(180deg, #102a1d 0%, #091a12 100%)',
@@ -183,7 +156,7 @@ export function LiveDeliveryTracker({
           boxShadow: 'var(--shadow-lg)',
         }}
       >
-        {/* Header Strip with Live Pulse + ETA */}
+        {/* Header */}
         <div
           style={{
             display: 'flex',
@@ -196,13 +169,15 @@ export function LiveDeliveryTracker({
         >
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span className={gpsActive && currentStageIdx < 4 ? 'fc-live-dot' : ''} style={{
-                width: '9px',
-                height: '9px',
-                borderRadius: '50%',
-                backgroundColor: currentStageIdx >= 4 ? '#34d399' : gpsActive ? '#fe7801' : '#94a3b8',
-                display: 'inline-block',
-              }} />
+              <span
+                style={{
+                  width: '9px',
+                  height: '9px',
+                  borderRadius: '50%',
+                  backgroundColor: currentStageIdx >= 4 ? '#34d399' : isSharingGps ? '#fe7801' : '#94a3b8',
+                  display: 'inline-block',
+                }}
+              />
               <span
                 style={{
                   fontSize: '0.75rem',
@@ -212,13 +187,17 @@ export function LiveDeliveryTracker({
                   fontWeight: 700,
                 }}
               >
-                {currentStageIdx >= 4 ? 'Handover Complete' : 'Real-Time Food Route Telemetry'}
+                {currentStageIdx >= 4
+                  ? 'Delivery Confirmed'
+                  : isSharingGps
+                  ? 'Live Device GPS Active'
+                  : 'Route Map — Waiting for Volunteer GPS'}
               </span>
             </div>
             <div style={{ fontSize: '1.22rem', fontWeight: 700, marginTop: '3px' }}>
               {task.title}
             </div>
-            <div style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.72)' }}>
+            <div style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.75)' }}>
               {task.donorName} → {task.ngoName}
             </div>
           </div>
@@ -226,7 +205,6 @@ export function LiveDeliveryTracker({
           <div
             style={{
               backgroundColor: 'rgba(255, 255, 255, 0.1)',
-              backdropFilter: 'blur(8px)',
               padding: '0.55rem 1rem',
               borderRadius: 'var(--radius-md, 10px)',
               textAlign: 'right',
@@ -234,56 +212,57 @@ export function LiveDeliveryTracker({
             }}
           >
             <div style={{ fontSize: '0.7rem', color: '#a7f3d0', textTransform: 'uppercase', fontWeight: 600 }}>
-              Live ETA &amp; Distance
+              {realCoords ? 'Distance from GPS' : 'Route Distance'}
             </div>
             <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#ffffff' }}>
-              {currentStageIdx >= 4 ? 'Arrived ✓' : `~${dynamicEta} min • ${task.distanceKm} km`}
+              {currentStageIdx >= 4 ? 'Delivered ✓' : `${remainingDistanceKm} km • ~${estimatedMinutes} min`}
             </div>
-            <div style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.7)' }}>
-              GPS: {currentLat}, {currentLng}
+            <div style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.72)' }}>
+              {realCoords
+                ? `GPS: ${realCoords.lat}, ${realCoords.lng}`
+                : 'No live GPS coordinate yet'}
             </div>
           </div>
         </div>
 
-        {/* Real Interactive Leaflet OpenStreetMap */}
+        {/* Real Leaflet Map */}
         <div style={{ marginBottom: '1rem' }}>
           <DeliveryMap
             height="320px"
             pickup={{ lat: pLat, lng: pLng, name: task.donorName, address: task.pickupAddress }}
             delivery={{ lat: dLat, lng: dLng, name: task.ngoName, address: task.deliveryAddress }}
             volunteerLocation={{
-              isSharing: gpsActive && currentStageIdx < 4,
-              lat: currentLat,
-              lng: currentLng,
+              isSharing: isSharingGps && Boolean(realCoords) && currentStageIdx < 4,
+              lat: realCoords?.lat,
+              lng: realCoords?.lng,
             }}
             route={{
-              geometry: waypoints,
-              completedGeometry: waypoints.slice(0, progressIdx + 1),
+              geometry: routeGeometry,
+              completedGeometry: currentStageIdx >= 4 ? routeGeometry : null,
               available: true,
             }}
           />
         </div>
 
-        {/* Smooth Progress Bar */}
+        {/* Actual Stage Completion Progress Bar */}
         <div style={{ marginBottom: '1rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: '#a7f3d0', marginBottom: '0.35rem' }}>
-            <span>Route Progress</span>
-            <strong>{completionPct}%</strong>
+            <span>Handover Stage Progress</span>
+            <strong>{stageProgressPct}%</strong>
           </div>
           <div style={{ height: '6px', backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: '999px', overflow: 'hidden' }}>
             <div
               style={{
-                width: `${completionPct}%`,
+                width: `${stageProgressPct}%`,
                 height: '100%',
-                background: 'linear-gradient(90deg, #22c55e, #fe7801)',
+                backgroundColor: currentStageIdx >= 4 ? '#22c55e' : '#fe7801',
                 borderRadius: '999px',
-                transition: 'width 600ms ease',
               }}
             />
           </div>
         </div>
 
-        {/* 5-Step Horizontal Tracker */}
+        {/* 5-Stage Handover Steps */}
         <div
           style={{
             display: 'grid',
@@ -312,7 +291,6 @@ export function LiveDeliveryTracker({
                     : isDone
                     ? '1px solid #22c55e'
                     : '1px solid transparent',
-                  transition: 'all 0.2s ease',
                 }}
               >
                 <div style={{ fontSize: '1.05rem', marginBottom: '0.18rem' }}>{s.icon}</div>
@@ -330,7 +308,7 @@ export function LiveDeliveryTracker({
           })}
         </div>
 
-        {/* Bottom Status & Action Strip */}
+        {/* Stage Action Controls */}
         <div
           style={{
             marginTop: '1rem',
@@ -349,9 +327,7 @@ export function LiveDeliveryTracker({
               Current Stage: {currentStage.label}
             </strong>
             <div style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.74)', marginTop: '2px' }}>
-              {currentStageIdx >= 4
-                ? 'Surplus food successfully handed over and logged in audit trail.'
-                : 'Live coordinates broadcast to donor kitchen and recipient NGO.'}
+              {lastUpdated ? `Last GPS update: ${lastUpdated}` : gpsStatus}
             </div>
           </div>
 
@@ -387,78 +363,39 @@ export function LiveDeliveryTracker({
                 fontSize: '0.78rem',
               }}
             >
-              {currentStageIdx >= STAGES.length - 1 ? 'Completed ✓' : 'Advance Step →'}
+              {currentStageIdx >= STAGES.length - 1 ? 'Completed ✓' : 'Update Stage →'}
             </button>
           </div>
         </div>
       </div>
 
-      {/* Dual QR Verification & GPS Controls */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
-        <Card title="Single-Use 256-bit QR Handover">
-          <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginBottom: '0.75rem' }}>
-            Scan or enter the single-use token provided at physical pickup or NGO delivery.
-          </p>
-
-          <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem' }}>
-            <Input
-              id="qr-manual-code"
-              value={qrInput}
-              onChange={(e) => setQrInput(e.target.value)}
-              placeholder={currentStageIdx <= 2 ? task.pickupQrToken : task.deliveryQrToken}
-            />
-            <Button size="sm" onClick={handleVerifyToken}>
-              Verify
-            </Button>
-          </div>
-
-          {qrMessage && (
-            <div style={{ fontSize: '0.8rem', color: qrMessage.startsWith('✓') ? 'var(--color-forest)' : 'var(--color-saffron)', fontWeight: 600, marginBottom: '0.4rem' }}>
-              {qrMessage}
-            </div>
-          )}
-
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', wordBreak: 'break-all' }}>
-            Pickup: <code>{task.pickupQrToken}</code> • Delivery: <code>{task.deliveryQrToken}</code>
-          </div>
-        </Card>
-
-        <Card title="Live GPS &amp; Telemetry Controls">
+      {/* Real GPS Controls */}
+      <Card title="Real Device GPS Sharing">
           <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.4rem' }}>
-              <span>Telemetry Status:</span>
-              <strong style={{ color: gpsActive ? 'var(--color-forest)' : 'inherit' }}>
-                {gpsActive ? '● Broadcasting Live' : 'Paused'}
+              <span>GPS Status:</span>
+              <strong style={{ color: isSharingGps ? 'var(--color-forest)' : 'inherit' }}>
+                {isSharingGps ? '● Sharing Live' : 'Off'}
               </strong>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.4rem' }}>
-              <span>Map Layer:</span>
-              <strong>{import.meta.env.VITE_MAP_API_KEY ? 'API Key Connected (Google / OSM)' : 'OpenStreetMap / CARTO'}</strong>
+              <span>Map Engine:</span>
+              <strong>{import.meta.env.VITE_MAP_API_KEY ? 'Google Maps / OSM' : 'OpenStreetMap / CARTO'}</strong>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
               <span>Position Source:</span>
-              <strong>{usingBrowserGps ? 'Device GPS' : 'Corridor Telemetry'}</strong>
+              <strong>{realCoords ? 'Device Geolocation API' : 'Awaiting Permission'}</strong>
             </div>
 
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <Button
-                variant={gpsActive ? 'primary' : 'secondary'}
-                size="sm"
-                onClick={() => setGpsActive(!gpsActive)}
-              >
-                {gpsActive ? 'Pause Tracking' : 'Resume Tracking'}
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={handleToggleBrowserGps}
-              >
-                {usingBrowserGps ? 'Use Route Telemetry' : 'Use My Device GPS'}
-              </Button>
-            </div>
+          <Button
+              variant={isSharingGps ? 'primary' : 'secondary'}
+              size="sm"
+              onClick={handleToggleRealGps}
+            >
+              {isSharingGps ? 'Stop Sharing GPS' : 'Share My Live GPS'}
+            </Button>
           </div>
-        </Card>
-      </div>
+      </Card>
     </div>
   );
 }

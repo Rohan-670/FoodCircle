@@ -121,11 +121,11 @@ export const INITIAL_DONATIONS = [
 export const VERIFIED_FOOD_BANKS = [
   {
     id: 'fb-1',
-    name: 'Mercy Community Kitchen & Shelter',
-    distanceKm: 1.2,
-    turnaroundSla: '25 min',
-    capacityKg: 1400,
-    address: '15 Hope Shelter Lane, Central Ward, Bengaluru',
+    name: 'Asha Kiran Food Relief Hub',
+    distanceKm: 1.4,
+    turnaroundSla: '22 min',
+    capacityKg: 1650,
+    address: '18 St. Marks Road, Central Ward, Bengaluru',
     lat: 12.9612,
     lng: 77.5892,
   },
@@ -184,9 +184,9 @@ export const INITIAL_VOLUNTEER_TASKS = [
     id: 'task-201',
     title: 'Vegetable Pulao & Lentil Curry Trays',
     donorName: 'Saffron Courtyard Banquets',
-    ngoName: 'Mercy Community Kitchen',
+    ngoName: 'Asha Kiran Food Relief Hub',
     pickupAddress: '42 Residency Road, Central Ward, Bengaluru',
-    deliveryAddress: '15 Hope Shelter Lane, Central Ward, Bengaluru',
+    deliveryAddress: '18 St. Marks Road, Central Ward, Bengaluru',
     pickupLat: 12.9719,
     pickupLng: 77.6012,
     deliveryLat: 12.9612,
@@ -196,8 +196,6 @@ export const INITIAL_VOLUNTEER_TASKS = [
     category: 'Cooked Meals',
     status: 'IN_TRANSIT',
     timelineStep: 3,
-    pickupQrToken: 'fc_qr_pickup_8f9a2b7c4d1e',
-    deliveryQrToken: 'fc_qr_delivery_3a7d1e8c9b2f',
   },
   {
     id: 'task-202',
@@ -215,15 +213,13 @@ export const INITIAL_VOLUNTEER_TASKS = [
     category: 'Dairy & Beverages',
     status: 'PENDING_VOLUNTEER',
     timelineStep: 0,
-    pickupQrToken: 'fc_qr_pickup_6b1e9f4c2a8d',
-    deliveryQrToken: 'fc_qr_delivery_7c3a8d1e5b9f',
   },
 ];
 
 export const INITIAL_ADMIN_VERIFICATIONS = [
   {
     id: 'ver-1',
-    organization: 'Mercy Community Kitchen',
+    organization: 'Asha Kiran Food Relief Hub',
     type: 'NGO',
     registrationNo: 'NGO-2026-4418',
     serviceArea: 'Central & South Wards',
@@ -245,14 +241,14 @@ export const INITIAL_AUDIT_LOGS = [
   {
     id: 'aud-1',
     action: 'ORGANIZATION_VERIFIED',
-    target: 'Mercy Community Kitchen',
+    target: 'Asha Kiran Food Relief Hub',
     admin: 'System Administrator',
     timestamp: 'Today, 10:14 AM',
   },
   {
     id: 'aud-2',
-    action: 'QR_PICKUP_CONFIRMED',
-    target: 'Task task-201 (Single-use token validated)',
+    action: 'PICKUP_CONFIRMED',
+    target: 'Task task-201 (Pickup confirmed by volunteer)',
     admin: 'Dispatch Core',
     timestamp: 'Today, 01:22 PM',
   },

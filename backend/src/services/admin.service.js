@@ -39,6 +39,8 @@ async function getDashboardStats() {
     activeDeliveries,
     pendingNgos,
     pendingDonors,
+    pendingVolunteers,
+    blockedUsers,
     openReports,
   ] = await Promise.all([
     prisma.user.count(),
@@ -62,6 +64,8 @@ async function getDashboardStats() {
     }),
     prisma.nGOProfile.count({ where: { verificationStatus: 'PENDING' } }),
     prisma.donorProfile.count({ where: { verificationStatus: 'PENDING' } }),
+    prisma.volunteerProfile.count({ where: { verificationStatus: 'PENDING' } }),
+    prisma.user.count({ where: { isBlockedForever: true } }),
     prisma.donationReport.count({ where: { status: 'OPEN' } }),
   ]);
 
@@ -74,9 +78,11 @@ async function getDashboardStats() {
     completedDonations,
     cancelledAndExpiredDonations,
     activeDeliveries,
-    pendingVerifications: pendingNgos + pendingDonors,
+    pendingVerifications: pendingNgos + pendingDonors + pendingVolunteers,
     pendingNgos,
     pendingDonors,
+    pendingVolunteers,
+    blockedUsers,
     openReports,
   };
 }
@@ -90,8 +96,8 @@ async function listUsers({ page = 1, limit = 20, role, isActive, search } = {}) 
   if (isActive !== undefined) where.isActive = isActive;
   if (search) {
     where.OR = [
-      { fullName: { contains: search, mode: 'insensitive' } },
-      { email: { contains: search, mode: 'insensitive' } },
+      { fullName: { contains: search } },
+      { email: { contains: search } },
     ];
   }
 
@@ -128,6 +134,10 @@ async function updateUserAccountStatus(targetUserId, isActive, currentAdminId) {
   const existing = await prisma.user.findUnique({ where: { id: targetUserId } });
   if (!existing) {
     throw new AppError('User not found.', 404);
+  }
+
+  if (existing.isBlockedForever && isActive) {
+    throw new AppError('This account is permanently blocked and cannot be reactivated.', 400);
   }
 
   const updated = await prisma.$transaction(async (tx) => {
@@ -403,7 +413,7 @@ async function listDonations({ page = 1, limit = 20, status, foodCategory } = {}
   const where = {};
   if (status) where.status = status;
   if (foodCategory) {
-    where.foodCategory = { contains: foodCategory, mode: 'insensitive' };
+    where.foodCategory = { contains: foodCategory };
   }
 
   const skip = (page - 1) * limit;
@@ -466,8 +476,8 @@ async function listDeliveries({ page = 1, limit = 20, status } = {}) {
  */
 async function listAuditLogs({ page = 1, limit = 20, action, targetType } = {}) {
   const where = {};
-  if (action) where.action = { contains: action, mode: 'insensitive' };
-  if (targetType) where.targetType = { contains: targetType, mode: 'insensitive' };
+  if (action) where.action = { contains: action };
+  if (targetType) where.targetType = { contains: targetType };
 
   const skip = (page - 1) * limit;
   const [logs, total] = await Promise.all([
@@ -486,12 +496,160 @@ async function listAuditLogs({ page = 1, limit = 20, action, targetType } = {}) 
   };
 }
 
+/**
+ * Verify or reject a Volunteer profile with notes, verification history, and audit log.
+ */
+async function verifyVolunteerProfile(volunteerId, decision, adminId) {
+  const existing = await prisma.volunteerProfile.findUnique({
+    where: { id: volunteerId },
+    include: { user: { select: { fullName: true, email: true } } },
+  });
+  if (!existing) {
+    throw new AppError('Volunteer profile not found.', 404);
+  }
+
+  const status =
+    decision.status || (decision.isVerified ? 'APPROVED' : 'REJECTED');
+  const isVerified = status === 'APPROVED';
+  const notes = decision.notes || null;
+
+  return prisma.$transaction(async (tx) => {
+    const volunteerProfile = await tx.volunteerProfile.update({
+      where: { id: volunteerId },
+      data: {
+        isVerified,
+        verificationStatus: status,
+        verificationNotes: notes,
+      },
+    });
+
+    await tx.verificationRecord.create({
+      data: {
+        targetType: 'VOLUNTEER',
+        targetProfileId: volunteerId,
+        status,
+        notes,
+        reviewedByAdminId: adminId,
+      },
+    });
+
+    await recordAuditLog(
+      tx,
+      adminId,
+      status === 'APPROVED' ? 'VOLUNTEER_VERIFIED' : 'VOLUNTEER_REJECTED',
+      'VOLUNTEER_PROFILE',
+      volunteerId,
+      { fullName: existing.user?.fullName, email: existing.user?.email, status, notes }
+    );
+
+    if (existing.userId) {
+      await notificationService.createNotification(
+        {
+          userId: existing.userId,
+          type: 'VERIFICATION_RESULT',
+          title: `Volunteer Verification ${status}`,
+          message: `Your volunteer verification was ${status.toLowerCase()}.${
+            notes ? ` Notes: ${notes}` : ''
+          }`,
+        },
+        tx
+      );
+    }
+
+    return volunteerProfile;
+  });
+}
+
+/**
+ * Permanently block a user account (cannot log in, cannot reactivate, email remains reserved).
+ */
+async function blockUserForever(targetUserId, reason, currentAdminId) {
+  if (targetUserId === currentAdminId) {
+    throw new AppError('Administrators cannot permanently block their own account.', 400);
+  }
+
+  const existing = await prisma.user.findUnique({ where: { id: targetUserId } });
+  if (!existing) {
+    throw new AppError('User not found.', 404);
+  }
+
+  if (existing.role === 'ADMIN') {
+    throw new AppError('Cannot permanently block another administrator account.', 403);
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const user = await tx.user.update({
+      where: { id: targetUserId },
+      data: {
+        isActive: false,
+        isBlockedForever: true,
+        blockedAt: new Date(),
+        blockedReason: reason || 'Permanently blocked by administrator',
+      },
+      include: {
+        donorProfile: true,
+        ngoProfile: true,
+        volunteerProfile: true,
+      },
+    });
+
+    await recordAuditLog(
+      tx,
+      currentAdminId,
+      'USER_BLOCKED_FOREVER',
+      'USER',
+      targetUserId,
+      { email: existing.email, role: existing.role, reason: reason || 'Permanently blocked by administrator' }
+    );
+
+    return user;
+  });
+
+  return sanitizeUser(updated);
+}
+
+/**
+ * Permanently delete a user account and cascaded records from the database.
+ */
+async function deleteUserPermanently(targetUserId, currentAdminId) {
+  if (targetUserId === currentAdminId) {
+    throw new AppError('Administrators cannot delete their own account.', 400);
+  }
+
+  const existing = await prisma.user.findUnique({ where: { id: targetUserId } });
+  if (!existing) {
+    throw new AppError('User not found.', 404);
+  }
+
+  if (existing.role === 'ADMIN') {
+    throw new AppError('Cannot delete another administrator account.', 403);
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.user.delete({ where: { id: targetUserId } });
+
+    await recordAuditLog(
+      tx,
+      currentAdminId,
+      'USER_DELETED',
+      'USER',
+      targetUserId,
+      { email: existing.email, fullName: existing.fullName, role: existing.role }
+    );
+  });
+
+  return { id: targetUserId, email: existing.email, role: existing.role, deleted: true };
+}
+
 module.exports = {
   getDashboardStats,
   listUsers,
   updateUserAccountStatus,
   verifyNgoProfile,
   verifyDonorProfile,
+  verifyVolunteerProfile,
+  blockUserForever,
+  deleteUserPermanently,
   getVerificationHistory,
   listReports,
   reviewReport,

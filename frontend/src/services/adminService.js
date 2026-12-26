@@ -49,6 +49,26 @@ export function verifyDonor(donorId, { status, notes }) {
   });
 }
 
+export function verifyVolunteer(volunteerId, { status, notes }) {
+  return request(`/admin/volunteers/${volunteerId}/verify`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status, notes }),
+  });
+}
+
+export function blockUserForever(userId, reason = '') {
+  return request(`/admin/users/${userId}/block`, {
+    method: 'PATCH',
+    body: JSON.stringify({ reason }),
+  });
+}
+
+export function deleteUser(userId) {
+  return request(`/admin/users/${userId}`, {
+    method: 'DELETE',
+  });
+}
+
 export function getVerificationHistory({ page = 1, limit = 10 } = {}) {
   return request(`/admin/verifications/history?page=${page}&limit=${limit}`);
 }

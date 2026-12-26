@@ -47,6 +47,12 @@ async function authenticate(req, res, next) {
       return next(new AppError('User belonging to this token no longer exists.', 401));
     }
 
+    if (user.isBlockedForever) {
+      return next(
+        new AppError('This account has been permanently blocked by an administrator.', 403)
+      );
+    }
+
     if (!user.isActive) {
       return next(
         new AppError('Account is deactivated. Please contact an administrator.', 403)

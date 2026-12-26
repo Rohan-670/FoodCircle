@@ -1,0 +1,28 @@
+<svg width="1200" height="360" viewBox="0 0 1200 360" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="locBase" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#06571A" />
+      <stop offset="55%" stop-color="#0B4620" />
+      <stop offset="100%" stop-color="#143326" />
+    </linearGradient>
+    <radialGradient id="locSpot1" cx="88%" cy="20%" r="45%">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#34D399" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="locSpot2" cx="12%" cy="90%" r="40%">
+      <stop offset="0%" stop-color="#FE7801" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#FE7801" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <rect width="1200" height="360" fill="url(#locBase)" />
+  <rect width="1200" height="360" fill="url(#locSpot1)" />
+  <rect width="1200" height="360" fill="url(#locSpot2)" />
+
+  <!-- Subtle topographic / route contour lines -->
+  <path d="M-40 260 Q 240 190 520 250 T 1240 180" stroke="#A7F3D0" stroke-opacity="0.12" stroke-width="1.5" fill="none" />
+  <path d="M-40 300 Q 280 230 580 290 T 1240 220" stroke="#A7F3D0" stroke-opacity="0.08" stroke-width="1.2" fill="none" />
+  <circle cx="980" cy="110" r="90" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1.2" stroke-dasharray="4 6" />
+  <circle cx="980" cy="110" r="140" stroke="#FFFFFF" stroke-opacity="0.04" stroke-width="1" />
+  <circle cx="980" cy="110" r="5" fill="#FE7801" fill-opacity="0.65" />
+</svg>

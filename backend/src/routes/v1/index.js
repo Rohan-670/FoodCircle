@@ -8,6 +8,7 @@ const deliveryRoutes = require('./delivery.routes');
 const notificationRoutes = require('./notification.routes');
 const dashboardRoutes = require('./dashboard.routes');
 const analyticsRoutes = require('./analytics.routes');
+const catalogRoutes = require('./catalog.routes');
 
 const router = express.Router();
 
@@ -21,5 +22,6 @@ router.use('/deliveries', deliveryRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/dashboards', dashboardRoutes);
 router.use('/analytics', analyticsRoutes);
+router.use('/catalog', catalogRoutes);
 
 module.exports = router;

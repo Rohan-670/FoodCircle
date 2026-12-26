@@ -12,7 +12,8 @@
     "prisma:deploy": "prisma migrate deploy",
     "prisma:studio": "prisma studio",
     "prisma:validate": "prisma validate",
-    "seed:admin": "node prisma/seed.js"
+    "seed:admin": "node prisma/seed.js",
+    "seed:all": "node prisma/seedAll.js"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

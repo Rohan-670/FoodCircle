@@ -12,7 +12,7 @@ import {
 
 export function NgoDashboardPage({ onNavigate }) {
   const { user } = useAuth();
-  const ngoOrg = user?.role === 'NGO' && user?.organizationName ? user.organizationName : 'Mercy Community Kitchen & Shelter';
+  const ngoOrg = user?.role === 'NGO' && user?.organizationName ? user.organizationName : 'Asha Kiran Food Relief Hub';
   const [section, setSection] = useState('recommended');
   const [recommendations, setRecommendations] = useState([]);
   const [myRequests, setMyRequests] = useState([]);

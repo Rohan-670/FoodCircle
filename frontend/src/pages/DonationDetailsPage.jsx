@@ -30,7 +30,7 @@ export function DonationDetailsPage({ donationId, onNavigate }) {
       id: `req-${Date.now()}`,
       donationId: donation.id,
       batch: donation.title,
-      ngoName: user?.organizationName || 'Mercy Community Kitchen & Shelter',
+      ngoName: user?.organizationName || 'Asha Kiran Food Relief Hub',
       servings: donation.quantity || 50,
       sla: `~${donation.slaMinutes || 30} mins`,
       status: 'PENDING',
@@ -129,22 +129,22 @@ export function DonationDetailsPage({ donationId, onNavigate }) {
         </div>
 
         <div className="form-stack">
-          <Card title="Chain-of-Custody Delivery Security">
+          <Card title="Pickup &amp; Delivery Coordination">
             <div style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
               <p style={{ marginBottom: '0.75rem' }}>
-                To ensure accountability and prevent fraud, this handover uses <strong>two single-use 256-bit QR tokens</strong>:
+                Every batch follows a transparent, two-step handover between donor, volunteer, and recipient NGO:
               </p>
               <div style={{ display: 'grid', gap: '0.65rem', fontSize: '0.84rem' }}>
                 <div className="info-strip">
-                  <strong>1. Pickup QR Token</strong>
+                  <strong>1. Pickup Confirmation</strong>
                   <div style={{ color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
-                    Presented by the donor kitchen and scanned by the volunteer at collection.
+                    The volunteer confirms collection directly from the donor kitchen before departure.
                   </div>
                 </div>
                 <div className="info-strip">
-                  <strong>2. Delivery QR Token</strong>
+                  <strong>2. Delivery Confirmation</strong>
                   <div style={{ color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
-                    Scanned by the recipient NGO upon physical handover at the community center.
+                    The recipient NGO confirms physical handover and updates the delivery status.
                   </div>
                 </div>
               </div>

@@ -118,12 +118,55 @@ async function getAuditLogs(req, res, next) {
   }
 }
 
+async function verifyVolunteer(req, res, next) {
+  try {
+    const volunteerProfile = await adminService.verifyVolunteerProfile(
+      req.params.volunteerId,
+      req.body,
+      req.user.id
+    );
+    return sendSuccess(res, 200, 'Volunteer verification status updated', {
+      volunteerProfile,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+async function blockUserForever(req, res, next) {
+  try {
+    const user = await adminService.blockUserForever(
+      req.params.userId,
+      req.body?.reason,
+      req.user.id
+    );
+    return sendSuccess(res, 200, 'Account permanently blocked', { user });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+async function deleteUser(req, res, next) {
+  try {
+    const result = await adminService.deleteUserPermanently(
+      req.params.userId,
+      req.user.id
+    );
+    return sendSuccess(res, 200, 'User account permanently deleted', result);
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   getDashboard,
   getUsers,
   updateAccountStatus,
   verifyNgo,
   verifyDonor,
+  verifyVolunteer,
+  blockUserForever,
+  deleteUser,
   getVerificationHistory,
   getReports,
   reviewReport,

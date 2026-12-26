@@ -108,7 +108,7 @@ export function DonorDashboardPage({ onNavigate }) {
     if (matched) {
       const updatedDonations = updateStoredDonationStatus(matched.id, 'ACCEPTED');
       setDonations(updatedDonations);
-      createDeliveryFromAcceptance(matched, ngoName || 'Mercy Community Kitchen');
+      createDeliveryFromAcceptance(matched, ngoName || 'Asha Kiran Food Relief Hub');
     }
 
     setFeedback('Request accepted. Live courier dispatch task created and volunteers notified.');
@@ -257,7 +257,7 @@ export function DonorDashboardPage({ onNavigate }) {
       {section === 'history' && (
         <Card title="Completed Deliveries" badge={<Badge tone="forest">14 Completed</Badge>}>
           <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-            14 surplus food batches successfully delivered and verified with single-use QR tokens.
+            14 surplus food batches successfully delivered and confirmed.
           </p>
         </Card>
       )}

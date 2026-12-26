@@ -1,67 +1,40 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   PageContainer,
   Card,
   Input,
-  Select,
   Button,
   Badge,
 } from '../components/ui';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 
-const DEFAULT_PROFILES = {
-  DONOR: {
-    fullName: 'Ananya Sharma',
-    email: 'ananya@saffronkitchen.com',
-    phone: '+91 98765 43210',
-    organization: 'Saffron Courtyard Banquets',
-    address: '42 Residency Road, Central Ward, Bengaluru',
-    verification: 'VERIFIED',
-  },
-  NGO: {
-    fullName: 'Rohan Mehta',
-    email: 'contact@mercykitchen.org',
-    phone: '+91 98111 22334',
-    organization: 'Mercy Community Kitchen & Shelter',
-    address: '15 Hope Shelter Lane, Central Ward, Bengaluru',
-    verification: 'VERIFIED',
-  },
-  VOLUNTEER: {
-    fullName: 'Charlie Verma',
-    email: 'charlie.v@dispatch.com',
-    phone: '+91 99000 11223',
-    organization: 'Central Ward Volunteer Courier',
-    address: 'Central Ward Logistics Zone, Bengaluru',
-    verification: 'ACTIVE',
-  },
-  ADMIN: {
-    fullName: 'System Administrator',
-    email: 'admin@foodcircle.org',
-    phone: '+91 80000 00001',
-    organization: 'FoodCircle Platform Governance',
-    address: 'Platform Operations Center',
-    verification: 'ACTIVE',
-  },
-};
-
-export function ProfileSettingsPage() {
+export function ProfileSettingsPage({ onNavigate }) {
   const { theme, toggleTheme } = useTheme();
-  const { user } = useAuth();
-  const currentRole = user?.role || 'DONOR';
-  const [selectedRole, setSelectedRole] = useState(currentRole);
+  const { user, updateProfile } = useAuth();
   const [feedback, setFeedback] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [saving, setSaving] = useState(false);
 
-  const [profile, setProfile] = useState(() => {
-    return {
-      fullName: user?.fullName || DEFAULT_PROFILES[currentRole].fullName,
-      email: user?.email || DEFAULT_PROFILES[currentRole].email,
-      phone: user?.phone || DEFAULT_PROFILES[currentRole].phone,
-      organization: user?.organizationName || DEFAULT_PROFILES[currentRole].organization,
-      address: user?.address || DEFAULT_PROFILES[currentRole].address,
-      verification: 'VERIFIED',
-    };
+  const [profile, setProfile] = useState({
+    fullName: user?.fullName || '',
+    email: user?.email || '',
+    phone: user?.phone || '',
+    organization: user?.organizationName || '',
+    address: user?.address || '',
   });
+
+  useEffect(() => {
+    if (user) {
+      setProfile({
+        fullName: user.fullName || '',
+        email: user.email || '',
+        phone: user.phone || '',
+        organization: user.organizationName || '',
+        address: user.address || '',
+      });
+    }
+  }, [user]);
 
   const [prefs, setPrefs] = useState({
     requestAlerts: true,
@@ -70,29 +43,44 @@ export function ProfileSettingsPage() {
     verificationAlerts: true,
   });
 
-  const handleRoleChange = (role) => {
-    setSelectedRole(role);
-    setProfile(DEFAULT_PROFILES[role]);
-  };
+  if (!user) {
+    return (
+      <PageContainer
+        eyebrow="Account Settings"
+        title="Sign In Required"
+        subtitle="Please sign in to view or update your registered account details."
+      >
+        <Card title="Authentication Required">
+          <div style={{ display: 'flex', gap: '0.75rem' }}>
+            <Button onClick={() => onNavigate?.('login')}>Sign In</Button>
+            <Button variant="secondary" onClick={() => onNavigate?.('signup')}>Register</Button>
+          </div>
+        </Card>
+      </PageContainer>
+    );
+  }
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
+    setSaving(true);
+    setErrorMsg('');
     try {
-      const updatedUser = {
-        ...(user || {}),
-        role: selectedRole,
-        fullName: profile.fullName,
-        email: profile.email,
-        phone: profile.phone,
-        organizationName: profile.organization,
-        address: profile.address,
+      const updates = {
+        fullName: profile.fullName.trim(),
+        phone: profile.phone.trim(),
+        address: profile.address.trim() || undefined,
       };
-      localStorage.setItem('foodcircle_session', JSON.stringify(updatedUser));
-    } catch {
-      // ignore storage errors
+      if (user.role === 'DONOR' || user.role === 'NGO') {
+        updates.organizationName = profile.organization.trim();
+      }
+      await updateProfile(updates);
+      setFeedback('Your profile details have been saved to the database.');
+      setTimeout(() => setFeedback(''), 4000);
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to save changes.');
+    } finally {
+      setSaving(false);
     }
-    setFeedback('Settings and profile details saved successfully.');
-    setTimeout(() => setFeedback(''), 4000);
   };
 
   return (
@@ -108,44 +96,40 @@ export function ProfileSettingsPage() {
         </div>
       )}
 
+      {errorMsg && (
+        <div style={{ backgroundColor: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.35)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', fontSize: '0.88rem', color: '#ef4444', fontWeight: 600, marginBottom: '1.5rem' }}>
+          ⚠ {errorMsg}
+        </div>
+      )}
+
       <div className="grid-2">
         <Card
-          title="Organization &amp; Contact Details"
-          badge={<Badge tone="mint">{profile.verification}</Badge>}
+          title="Registered Account Details"
+          badge={<Badge tone="mint">{user.role}</Badge>}
         >
           <form onSubmit={handleSave} className="form-stack">
-            <Select
-              id="settings-role"
-              label="Account Profile Role"
-              value={selectedRole}
-              onChange={(e) => handleRoleChange(e.target.value)}
-            >
-              <option value="DONOR">Food Donor</option>
-              <option value="NGO">NGO / Community Kitchen</option>
-              <option value="VOLUNTEER">Volunteer Courier</option>
-              <option value="ADMIN">Platform Administrator</option>
-            </Select>
-
             <Input
               id="profile-name"
-              label="Primary Contact Person"
+              label="Full Name"
               value={profile.fullName}
               onChange={(e) => setProfile({ ...profile, fullName: e.target.value })}
             />
 
-            <Input
-              id="profile-org"
-              label="Organization / Kitchen Name"
-              value={profile.organization}
-              onChange={(e) => setProfile({ ...profile, organization: e.target.value })}
-            />
+            {(user.role === 'DONOR' || user.role === 'NGO') && (
+              <Input
+                id="profile-org"
+                label="Organization / Kitchen Name"
+                value={profile.organization}
+                onChange={(e) => setProfile({ ...profile, organization: e.target.value })}
+              />
+            )}
 
             <div className="form-grid-2">
               <Input
                 id="profile-email"
                 label="Email Address"
                 value={profile.email}
-                onChange={(e) => setProfile({ ...profile, email: e.target.value })}
+                disabled
               />
               <Input
                 id="profile-phone"
@@ -163,7 +147,9 @@ export function ProfileSettingsPage() {
             />
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
-              <Button type="submit">Save Changes</Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? 'Saving...' : 'Save Changes'}
+              </Button>
             </div>
           </form>
         </Card>

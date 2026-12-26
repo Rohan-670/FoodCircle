@@ -167,13 +167,13 @@ export function DeliveryMap({
       const pos = [volunteerLocation.lat, volunteerLocation.lng];
       if (!volunteerMarkerRef.current) {
         volunteerMarkerRef.current = L.marker(pos, {
-          icon: createPinIcon('🛵', '#0f172a', 'Live', true),
+          icon: createPinIcon('🛵', '#0f172a', 'GPS', false),
           zIndexOffset: 1000,
         })
           .bindPopup(
             `<div style="font-family:Inter,sans-serif;font-size:13px;">
-              <strong>Courier En Route</strong><br/>
-              <span style="color:#06571a;">● Live GPS Telemetry Active</span>
+              <strong>Volunteer Device GPS</strong><br/>
+              <span style="color:#06571a;">● Live Coordinates</span>
             </div>`
           )
           .addTo(map);

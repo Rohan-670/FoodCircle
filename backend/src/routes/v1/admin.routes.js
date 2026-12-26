@@ -33,8 +33,10 @@ router.patch(
   validate({ body: updateAccountStatusSchema }),
   adminController.updateAccountStatus
 );
+router.patch('/users/:userId/block', adminController.blockUserForever);
+router.delete('/users/:userId', adminController.deleteUser);
 
-// Verification (NGO & Donor) + verification history
+// Verification (NGO, Donor & Volunteer) + verification history
 router.patch(
   '/ngos/:ngoId/verify',
   validate({ body: verificationDecisionSchema }),
@@ -44,6 +46,11 @@ router.patch(
   '/donors/:donorId/verify',
   validate({ body: verificationDecisionSchema }),
   adminController.verifyDonor
+);
+router.patch(
+  '/volunteers/:volunteerId/verify',
+  validate({ body: verificationDecisionSchema }),
+  adminController.verifyVolunteer
 );
 router.get(
   '/verifications/history',

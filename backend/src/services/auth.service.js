@@ -121,6 +121,13 @@ async function loginUser({ email, password }) {
     throw new AppError('Invalid email or password.', 401);
   }
 
+  if (user.isBlockedForever) {
+    throw new AppError(
+      'This account has been permanently blocked by an administrator.',
+      403
+    );
+  }
+
   if (!user.isActive) {
     throw new AppError(
       'Account is deactivated. Please contact an administrator.',

@@ -54,8 +54,6 @@ export function LeaderboardPage({ onNavigate }) {
   }, [leaders, search]);
 
   const topThree = leaders.slice(0, 3);
-  const totalMealsAcrossLeaders = leaders.reduce((acc, l) => acc + l.totalServings, 0);
-  const totalKgAcrossLeaders = leaders.reduce((acc, l) => acc + l.totalKg, 0);
 
   return (
     <PageContainer
@@ -68,32 +66,6 @@ export function LeaderboardPage({ onNavigate }) {
         </Button>
       }
     >
-      {/* Summary Strip */}
-      <div className="impact-kpi-bar" style={{ marginBottom: '2rem' }}>
-        <div className="impact-kpi-card fc-animate-in">
-          <div className="impact-kpi-num">{leaders.length}</div>
-          <div className="impact-kpi-sub">Active Donors</div>
-          <div className="impact-kpi-detail">Verified partner kitchens</div>
-        </div>
-        <div className="impact-kpi-card fc-animate-in">
-          <div className="impact-kpi-num">{totalMealsAcrossLeaders.toLocaleString()}</div>
-          <div className="impact-kpi-sub">Total Servings</div>
-          <div className="impact-kpi-detail">Cumulative meals rescued</div>
-        </div>
-        <div className="impact-kpi-card fc-animate-in">
-          <div className="impact-kpi-num">{totalKgAcrossLeaders.toLocaleString()} kg</div>
-          <div className="impact-kpi-sub">Surplus Weight</div>
-          <div className="impact-kpi-detail">Diverted from landfill</div>
-        </div>
-        <div className="impact-kpi-card fc-animate-in">
-          <div className="impact-kpi-num">{topThree[0]?.donorName.split(' ')[0] || '—'}</div>
-          <div className="impact-kpi-sub">Current #1 Leader</div>
-          <div className="impact-kpi-detail">
-            {topThree[0] ? `${topThree[0].totalServings.toLocaleString()} servings` : 'No entries'}
-          </div>
-        </div>
-      </div>
-
       {/* Top 3 Podium */}
       {topThree.length > 0 && (
         <section style={{ marginBottom: '2.25rem' }}>
