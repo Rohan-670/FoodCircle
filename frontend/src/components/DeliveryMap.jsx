@@ -2,6 +2,15 @@ import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function createPinIcon(emoji, bgColor, label, isPulsing = false) {
   return L.divIcon({
     className: 'fc-map-pin-wrapper',
@@ -33,6 +42,7 @@ export function DeliveryMap({
   const staticLayersRef = useRef([]);
   const volunteerMarkerRef = useRef(null);
   const hasFittedBoundsRef = useRef(false);
+  const hasCenteredVolunteerRef = useRef(false);
 
   // Initialize map once
   useEffect(() => {
@@ -165,26 +175,57 @@ export function DeliveryMap({
       volunteerLocation?.lng != null
     ) {
       const pos = [volunteerLocation.lat, volunteerLocation.lng];
+      const updatedLabel = volunteerLocation.updatedAt
+        ? `<br/><small style="color:#475569;">Updated: ${escapeHtml(volunteerLocation.updatedAt)}</small>`
+        : '';
+      const accuracyLabel =
+        typeof volunteerLocation.accuracy === 'number'
+          ? `<br/><small style="color:#475569;">Accuracy: ±${Math.round(volunteerLocation.accuracy)}m</small>`
+          : '';
+      const volName = escapeHtml(volunteerLocation.name || 'Volunteer Live GPS');
+      const popupHtml = `<div style="font-family:Inter,sans-serif;font-size:13px;">
+        <strong>${volName}</strong><br/>
+        <span style="color:#06571a;">● Live Coordinates</span><br/>
+        <small style="color:#334155;">${volunteerLocation.lat}, ${volunteerLocation.lng}</small>${accuracyLabel}${updatedLabel}
+      </div>`;
+
       if (!volunteerMarkerRef.current) {
         volunteerMarkerRef.current = L.marker(pos, {
-          icon: createPinIcon('🛵', '#0f172a', 'GPS', false),
+          icon: createPinIcon('🛵', '#06571a', 'Live', false),
           zIndexOffset: 1000,
         })
-          .bindPopup(
-            `<div style="font-family:Inter,sans-serif;font-size:13px;">
-              <strong>Volunteer Device GPS</strong><br/>
-              <span style="color:#06571a;">● Live Coordinates</span>
-            </div>`
-          )
+          .bindPopup(popupHtml)
           .addTo(map);
       } else {
         volunteerMarkerRef.current.setLatLng(pos);
+        volunteerMarkerRef.current.setPopupContent(popupHtml);
+      }
+
+      if (!hasCenteredVolunteerRef.current) {
+        map.panTo(pos, { animate: false });
+        hasCenteredVolunteerRef.current = true;
       }
     } else if (volunteerMarkerRef.current) {
       map.removeLayer(volunteerMarkerRef.current);
       volunteerMarkerRef.current = null;
+      hasCenteredVolunteerRef.current = false;
     }
   }, [volunteerLocation]);
+
+  const handleRecenterVolunteer = () => {
+    const map = mapInstanceRef.current;
+    if (
+      map &&
+      volunteerLocation?.isSharing &&
+      volunteerLocation?.lat != null &&
+      volunteerLocation?.lng != null
+    ) {
+      map.setView([volunteerLocation.lat, volunteerLocation.lng], Math.max(map.getZoom(), 15), {
+        animate: true,
+      });
+      volunteerMarkerRef.current?.openPopup();
+    }
+  };
 
   return (
     <div style={{ position: 'relative' }}>
@@ -199,6 +240,30 @@ export function DeliveryMap({
           overflow: 'hidden',
         }}
       />
+      {volunteerLocation?.isSharing &&
+        volunteerLocation?.lat != null &&
+        volunteerLocation?.lng != null && (
+          <button
+            type="button"
+            onClick={handleRecenterVolunteer}
+            style={{
+              position: 'absolute',
+              top: '12px',
+              right: '12px',
+              zIndex: 400,
+              backgroundColor: 'rgba(15, 23, 42, 0.88)',
+              color: '#ffffff',
+              border: '1px solid rgba(255, 255, 255, 0.25)',
+              borderRadius: '999px',
+              padding: '0.35rem 0.75rem',
+              fontSize: '0.75rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Locate Volunteer
+          </button>
+        )}
     </div>
   );
 }

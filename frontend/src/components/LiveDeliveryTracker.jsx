@@ -1,6 +1,27 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { io } from 'socket.io-client';
 import { Card, Button } from './ui';
 import DeliveryMap from './DeliveryMap';
+import { useAuth } from '../context/AuthContext';
+import { updateVolunteerLocation, stopVolunteerLocation } from '../services/deliveryService';
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+
+function getSocketOrigin() {
+  if (import.meta.env.VITE_API_BASE_URL) {
+    return import.meta.env.VITE_API_BASE_URL.replace(/\/api\/v1\/?$/, '');
+  }
+  if (typeof window !== 'undefined' && window.location.hostname.includes('vercel.app')) {
+    return 'https://foodcircle-s4sq.onrender.com';
+  }
+  return undefined;
+}
+
+function formatClockTime(isoOrDate) {
+  const date = isoOrDate ? new Date(isoOrDate) : new Date();
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
 
 const STAGES = [
   { key: 'ACCEPTED', label: 'Accepted', icon: '📋' },
@@ -25,22 +46,47 @@ function calculateDistanceKm(lat1, lng1, lat2, lng2) {
 
 /**
  * Real Delivery Tracking & GPS Console
- * - Shows actual Pickup and NGO Delivery coordinates on Leaflet/OpenStreetMap.
- * - Uses ONLY real device Geolocation (navigator.geolocation.watchPosition) when enabled.
+ * - Shows actual Pickup and NGO Delivery coordinates on Leaflet/Google/OSM.
+ * - Uses ONLY real device Geolocation (navigator.geolocation.watchPosition).
+ * - Syncs live coordinates to the database + Socket.IO + 4s HTTP polling for real-time display.
  * - No simulated courier movement or artificial ETA timers.
  */
 export function LiveDeliveryTracker({
   task,
   onUpdateStatus,
+  autoStartGps = false,
 }) {
+  const { user, isAuthenticated } = useAuth();
   const [currentStageIdx, setCurrentStageIdx] = useState(
     typeof task?.timelineStep === 'number' ? task.timelineStep : 0
   );
   const [isSharingGps, setIsSharingGps] = useState(false);
-  const [realCoords, setRealCoords] = useState(null);
-  const [gpsStatus, setGpsStatus] = useState('Not sharing live location');
-  const [lastUpdated, setLastUpdated] = useState(null);
+  const [realCoords, setRealCoords] = useState(() =>
+    task?.isLocationSharing && task?.lastVolunteerLat != null && task?.lastVolunteerLng != null
+      ? {
+          lat: Number(Number(task.lastVolunteerLat).toFixed(6)),
+          lng: Number(Number(task.lastVolunteerLng).toFixed(6)),
+        }
+      : null
+  );
+  const [gpsAccuracy, setGpsAccuracy] = useState(null);
+  const [remoteSharing, setRemoteSharing] = useState(Boolean(task?.isLocationSharing));
+  const [remoteVolunteerName, setRemoteVolunteerName] = useState(task?.volunteerName || null);
+  const [broadcastState, setBroadcastState] = useState('idle'); // 'idle' | 'syncing' | 'live' | 'local-only'
+  const [gpsStatus, setGpsStatus] = useState(
+    task?.isLocationSharing && task?.lastVolunteerLat != null
+      ? 'Receiving live volunteer GPS'
+      : 'Waiting for volunteer GPS permission'
+  );
+  const [lastUpdated, setLastUpdated] = useState(() =>
+    task?.lastLocationUpdatedAt ? formatClockTime(task.lastLocationUpdatedAt) : null
+  );
+
   const watchIdRef = useRef(null);
+  const lastPushAtRef = useRef(0);
+  const userStoppedRef = useRef(false);
+  const isCompleted =
+    currentStageIdx >= 4 || ['DELIVERY_CONFIRMED', 'CANCELLED', 'FAILED'].includes(task?.status);
 
   const pLat = task?.pickupLat ?? 12.9719;
   const pLng = task?.pickupLng ?? 77.6012;
@@ -59,53 +105,210 @@ export function LiveDeliveryTracker({
     if (typeof task?.timelineStep === 'number') {
       setCurrentStageIdx(task.timelineStep);
     }
-  }, [task?.id, task?.timelineStep]);
+    setRemoteVolunteerName(task?.volunteerName || null);
+    if (!isSharingGps && task?.isLocationSharing && task?.lastVolunteerLat != null && task?.lastVolunteerLng != null) {
+      setRemoteSharing(true);
+      setRealCoords({
+        lat: Number(Number(task.lastVolunteerLat).toFixed(6)),
+        lng: Number(Number(task.lastVolunteerLng).toFixed(6)),
+      });
+      if (task?.lastLocationUpdatedAt) {
+        setLastUpdated(formatClockTime(task.lastLocationUpdatedAt));
+      }
+      setGpsStatus('Receiving live volunteer GPS');
+    }
+  }, [task?.id, task?.timelineStep, task?.volunteerName, task?.isLocationSharing, task?.lastVolunteerLat, task?.lastVolunteerLng, task?.lastLocationUpdatedAt, isSharingGps]);
 
-  // Cleanup active geolocation watch on unmount
+  const stopLocalWatch = useCallback(async (notifyServer = true) => {
+    if (watchIdRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+    setIsSharingGps(false);
+    setGpsAccuracy(null);
+    setBroadcastState('idle');
+    if (notifyServer && task?.id && isAuthenticated && user?.role === 'VOLUNTEER') {
+      try {
+        await stopVolunteerLocation(task.id);
+      } catch {
+        // Ignore if task is not assigned or already completed
+      }
+    }
+  }, [task?.id, isAuthenticated, user?.role]);
+
+  const pushCoordsToBackend = useCallback(async (lat, lng) => {
+    if (!task?.id || !isAuthenticated || user?.role !== 'VOLUNTEER') {
+      setBroadcastState('local-only');
+      return;
+    }
+    const now = Date.now();
+    if (now - lastPushAtRef.current < 3000) return;
+    lastPushAtRef.current = now;
+
+    setBroadcastState((prev) => (prev === 'live' ? 'live' : 'syncing'));
+    try {
+      await updateVolunteerLocation(task.id, {
+        latitude: lat,
+        longitude: lng,
+        consentGranted: true,
+      });
+      setBroadcastState('live');
+      setGpsStatus('Broadcasting live GPS in real time');
+    } catch (err) {
+      setBroadcastState('local-only');
+      setGpsStatus(`Live on this device (${err.message})`);
+    }
+  }, [task?.id, isAuthenticated, user?.role]);
+
+  const startLocalWatch = useCallback(() => {
+    if (isCompleted) return;
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setGpsStatus('Geolocation is not supported by this browser.');
+      return;
+    }
+    if (watchIdRef.current !== null) return;
+
+    userStoppedRef.current = false;
+    setGpsStatus('Requesting device GPS permission...');
+    watchIdRef.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        setIsSharingGps(true);
+        setRealCoords({ lat, lng });
+        setGpsAccuracy(typeof pos.coords.accuracy === 'number' ? pos.coords.accuracy : null);
+        setLastUpdated(formatClockTime(pos.timestamp || Date.now()));
+        setRemoteVolunteerName(user?.fullName || task?.volunteerName || 'You');
+        setGpsStatus('Live device GPS active');
+        pushCoordsToBackend(lat, lng);
+      },
+      (err) => {
+        setIsSharingGps(false);
+        setBroadcastState('idle');
+        setGpsStatus(`GPS unavailable: ${err.message}. Click "Share My Live GPS" to retry.`);
+      },
+      { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }
+    );
+  }, [isCompleted, pushCoordsToBackend, user?.fullName, task?.volunteerName]);
+
+  // Auto-enable real-time GPS sharing for volunteers on active tasks
   useEffect(() => {
+    if (autoStartGps && task?.id && !isCompleted && !userStoppedRef.current && user?.role === 'VOLUNTEER') {
+      startLocalWatch();
+    }
     return () => {
-      if (watchIdRef.current !== null && navigator.geolocation) {
+      if (watchIdRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
         navigator.geolocation.clearWatch(watchIdRef.current);
         watchIdRef.current = null;
       }
     };
-  }, []);
+  }, [autoStartGps, task?.id, isCompleted, user?.role, startLocalWatch]);
+
+  // Stop broadcasting automatically when delivery completes
+  useEffect(() => {
+    if (isCompleted && isSharingGps) {
+      stopLocalWatch(true);
+      setGpsStatus('Delivery completed — live GPS sharing stopped');
+    }
+  }, [isCompleted, isSharingGps, stopLocalWatch]);
+
+  // Real-time Socket.IO listener for instant updates from the volunteer's device
+  useEffect(() => {
+    if (!task?.id || !isAuthenticated) return;
+
+    const socketOrigin = getSocketOrigin();
+    const socket = io(socketOrigin, {
+      withCredentials: true,
+      transports: ['websocket', 'polling'],
+      reconnectionAttempts: 5,
+    });
+
+    socket.on('connect', () => {
+      socket.emit('delivery:join', { deliveryId: task.id });
+    });
+
+    socket.on('delivery:location_updated', (payload) => {
+      if (payload?.deliveryId !== task.id) return;
+      if (payload.latitude != null && payload.longitude != null) {
+        setRemoteSharing(true);
+        if (!isSharingGps) {
+          setRealCoords({
+            lat: Number(Number(payload.latitude).toFixed(6)),
+            lng: Number(Number(payload.longitude).toFixed(6)),
+          });
+          setLastUpdated(formatClockTime(payload.updatedAt));
+          setGpsStatus('Receiving live volunteer GPS (real-time)');
+        }
+      }
+    });
+
+    socket.on('delivery:location_stopped', (payload) => {
+      if (payload?.deliveryId !== task.id) return;
+      setRemoteSharing(false);
+      if (!isSharingGps) {
+        setRealCoords(null);
+        setGpsStatus('Volunteer stopped sharing live location');
+      }
+    });
+
+    return () => {
+      socket.emit('delivery:leave', { deliveryId: task.id });
+      socket.disconnect();
+    };
+  }, [task?.id, isAuthenticated, isSharingGps]);
+
+  // Live 4-second HTTP polling fallback (works seamlessly through Vercel -> Render proxy)
+  useEffect(() => {
+    if (!task?.id || isCompleted || isSharingGps) return;
+    let cancelled = false;
+
+    const pollLocation = async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/catalog/deliveries/${task.id}/location`);
+        if (!res.ok || cancelled) return;
+        const json = await res.json();
+        const loc = json?.data;
+        if (!loc || cancelled) return;
+
+        if (loc.volunteerName) setRemoteVolunteerName(loc.volunteerName);
+        if (loc.isLocationSharing && loc.latitude != null && loc.longitude != null) {
+          setRemoteSharing(true);
+          setRealCoords({
+            lat: Number(Number(loc.latitude).toFixed(6)),
+            lng: Number(Number(loc.longitude).toFixed(6)),
+          });
+          setLastUpdated(formatClockTime(loc.updatedAt));
+          setGpsStatus('Receiving live volunteer GPS (auto-sync)');
+        } else {
+          setRemoteSharing(false);
+          if (!isSharingGps) {
+            setRealCoords(null);
+            setGpsStatus('Waiting for volunteer to share live GPS');
+          }
+        }
+      } catch {
+        // Silent retry on next interval
+      }
+    };
+
+    pollLocation();
+    const timer = setInterval(pollLocation, 4000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [task?.id, isCompleted, isSharingGps]);
 
   const handleToggleRealGps = () => {
     if (isSharingGps) {
-      if (watchIdRef.current !== null && navigator.geolocation) {
-        navigator.geolocation.clearWatch(watchIdRef.current);
-        watchIdRef.current = null;
-      }
-      setIsSharingGps(false);
+      userStoppedRef.current = true;
+      stopLocalWatch(true);
       setRealCoords(null);
+      setRemoteSharing(false);
       setGpsStatus('Live GPS sharing stopped');
       return;
     }
-
-    if (!navigator.geolocation) {
-      setGpsStatus('Geolocation is not supported by this browser.');
-      return;
-    }
-
-    setGpsStatus('Requesting device GPS permission...');
-    watchIdRef.current = navigator.geolocation.watchPosition(
-      (pos) => {
-        setIsSharingGps(true);
-        setRealCoords({
-          lat: Number(pos.coords.latitude.toFixed(6)),
-          lng: Number(pos.coords.longitude.toFixed(6)),
-        });
-        setLastUpdated(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
-        setGpsStatus('Live device GPS active');
-      },
-      (err) => {
-        setIsSharingGps(false);
-        setRealCoords(null);
-        setGpsStatus(`GPS unavailable: ${err.message}`);
-      },
-      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
-    );
+    startLocalWatch();
   };
 
   if (!task) {
@@ -119,6 +322,7 @@ export function LiveDeliveryTracker({
   }
 
   const routeDistanceKm = calculateDistanceKm(pLat, pLng, dLat, dLng);
+  const showLiveMarker = (isSharingGps || remoteSharing) && Boolean(realCoords) && !isCompleted;
   const remainingDistanceKm = realCoords
     ? calculateDistanceKm(realCoords.lat, realCoords.lng, dLat, dLng)
     : routeDistanceKm;
@@ -174,7 +378,7 @@ export function LiveDeliveryTracker({
                   width: '9px',
                   height: '9px',
                   borderRadius: '50%',
-                  backgroundColor: currentStageIdx >= 4 ? '#34d399' : isSharingGps ? '#fe7801' : '#94a3b8',
+                  backgroundColor: isCompleted ? '#34d399' : showLiveMarker ? '#22c55e' : '#94a3b8',
                   display: 'inline-block',
                 }}
               />
@@ -187,10 +391,14 @@ export function LiveDeliveryTracker({
                   fontWeight: 700,
                 }}
               >
-                {currentStageIdx >= 4
+                {isCompleted
                   ? 'Delivery Confirmed'
                   : isSharingGps
-                  ? 'Live Device GPS Active'
+                  ? broadcastState === 'live'
+                    ? 'Broadcasting Live Volunteer GPS'
+                    : 'Live Device GPS Active'
+                  : showLiveMarker
+                  ? 'Live Volunteer GPS Connected'
                   : 'Route Map — Waiting for Volunteer GPS'}
               </span>
             </div>
@@ -232,9 +440,12 @@ export function LiveDeliveryTracker({
             pickup={{ lat: pLat, lng: pLng, name: task.donorName, address: task.pickupAddress }}
             delivery={{ lat: dLat, lng: dLng, name: task.ngoName, address: task.deliveryAddress }}
             volunteerLocation={{
-              isSharing: isSharingGps && Boolean(realCoords) && currentStageIdx < 4,
+              isSharing: showLiveMarker,
               lat: realCoords?.lat,
               lng: realCoords?.lng,
+              accuracy: isSharingGps ? gpsAccuracy : null,
+              updatedAt: lastUpdated,
+              name: remoteVolunteerName || 'Volunteer Live GPS',
             }}
             route={{
               geometry: routeGeometry,
@@ -370,13 +581,23 @@ export function LiveDeliveryTracker({
       </div>
 
       {/* Real GPS Controls */}
-      <Card title="Real Device GPS Sharing">
+      <Card title="Real-Time Volunteer GPS Tracking">
           <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.4rem' }}>
-              <span>GPS Status:</span>
-              <strong style={{ color: isSharingGps ? 'var(--color-forest)' : 'inherit' }}>
-                {isSharingGps ? '● Sharing Live' : 'Off'}
+              <span>Live Tracking:</span>
+              <strong style={{ color: showLiveMarker ? 'var(--color-forest)' : 'inherit' }}>
+                {isSharingGps
+                  ? broadcastState === 'live'
+                    ? '● Broadcasting to Server'
+                    : '● Active on This Device'
+                  : showLiveMarker
+                  ? '● Receiving Live Updates'
+                  : 'Off / Waiting'}
               </strong>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.4rem' }}>
+              <span>Sync Channel:</span>
+              <strong>Socket.IO + Live 4s Auto-Sync</strong>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.4rem' }}>
               <span>Map Engine:</span>
@@ -384,13 +605,20 @@ export function LiveDeliveryTracker({
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
               <span>Position Source:</span>
-              <strong>{realCoords ? 'Device Geolocation API' : 'Awaiting Permission'}</strong>
+              <strong>
+                {realCoords
+                  ? isSharingGps
+                    ? `Device GPS${gpsAccuracy ? ` (±${Math.round(gpsAccuracy)}m)` : ''}`
+                    : 'Volunteer Live GPS'
+                  : 'Awaiting Permission'}
+              </strong>
             </div>
 
           <Button
               variant={isSharingGps ? 'primary' : 'secondary'}
               size="sm"
               onClick={handleToggleRealGps}
+              disabled={isCompleted}
             >
               {isSharingGps ? 'Stop Sharing GPS' : 'Share My Live GPS'}
             </Button>

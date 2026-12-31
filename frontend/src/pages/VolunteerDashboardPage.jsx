@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import DashboardLayout from '../layouts/DashboardLayout';
 import { Card, Badge, Button } from '../components/ui';
-import { getStoredDeliveries, updateStoredDelivery } from '../data/store';
+import { useAuth } from '../context/AuthContext';
+import { getStoredDeliveries, updateStoredDelivery, syncFromDatabase } from '../data/store';
 import LiveDeliveryTracker from '../components/LiveDeliveryTracker';
 
 const WORKFLOW_STEPS = [
@@ -13,19 +14,34 @@ const WORKFLOW_STEPS = [
 ];
 
 export function VolunteerDashboardPage({ onNavigate }) {
+  const { user } = useAuth();
   const [section, setSection] = useState('assigned');
   const [deliveries, setDeliveries] = useState([]);
   const [activeTask, setActiveTask] = useState(null);
   const [timelineStep, setTimelineStep] = useState(1);
-  const [gpsConsent, setGpsConsent] = useState(false);
   const [feedback, setFeedback] = useState('');
 
   useEffect(() => {
-    const list = getStoredDeliveries();
-    setDeliveries(list);
-    const assigned = list.find((t) => t.status !== 'PENDING_VOLUNTEER' && t.status !== 'DELIVERY_CONFIRMED') || list[0];
-    setActiveTask(assigned);
-    setTimelineStep(assigned?.timelineStep ?? 1);
+    const load = () => {
+      const list = getStoredDeliveries();
+      setDeliveries(list);
+      setActiveTask((prev) => {
+        if (prev) {
+          const refreshed = list.find((t) => t.id === prev.id);
+          if (refreshed) return refreshed;
+        }
+        const assigned =
+          list.find((t) => t.status !== 'PENDING_VOLUNTEER' && t.status !== 'DELIVERY_CONFIRMED') ||
+          list[0];
+        if (assigned) setTimelineStep(assigned.timelineStep ?? 1);
+        return assigned || null;
+      });
+    };
+
+    load();
+    syncFromDatabase().then(load);
+    window.addEventListener('fc-store-updated', load);
+    return () => window.removeEventListener('fc-store-updated', load);
   }, []);
 
   const availableTasks = deliveries.filter((t) => t.status === 'PENDING_VOLUNTEER');
@@ -101,6 +117,7 @@ export function VolunteerDashboardPage({ onNavigate }) {
           {/* Slide 5 Live Delivery Tracking Interactive Console */}
           <LiveDeliveryTracker
             task={activeTask}
+            autoStartGps={user?.role === 'VOLUNTEER'}
             onUpdateStatus={(newStatus) => {
               const stepIdx = WORKFLOW_STEPS.indexOf(newStatus);
               if (stepIdx !== -1) {
@@ -163,26 +180,6 @@ export function VolunteerDashboardPage({ onNavigate }) {
               </div>
             </div>
 
-            {/* GPS Toggle */}
-            <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.25rem', alignItems: 'center', flexWrap: 'wrap' }}>
-              <Button
-                variant={gpsConsent ? 'primary' : 'secondary'}
-                onClick={() => {
-                  setGpsConsent(!gpsConsent);
-                  setFeedback(gpsConsent ? 'GPS location sharing paused.' : 'Live location broadcast active.');
-                  setTimeout(() => setFeedback(''), 3000);
-                }}
-              >
-                {gpsConsent ? 'Stop Location Sharing' : 'Share Live Location'}
-              </Button>
-              <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                {gpsConsent ? (
-                  <strong style={{ color: 'var(--color-forest)' }}>● Broadcasting Live Location to Donor &amp; NGO</strong>
-                ) : (
-                  'GPS Sharing Paused'
-                )}
-              </span>
-            </div>
           </Card>
         </div>
       )}

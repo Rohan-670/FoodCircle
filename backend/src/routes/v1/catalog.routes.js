@@ -152,7 +152,7 @@ router.get(
   })
 );
 
-// GET /api/v1/catalog/deliveries — active deliveries from SQLite
+// GET /api/v1/catalog/deliveries — active deliveries with real live GPS coordinates
 router.get(
   '/deliveries',
   asyncHandler(async (req, res) => {
@@ -161,6 +161,11 @@ router.get(
         donation: {
           include: {
             donor: { select: { organizationName: true } },
+          },
+        },
+        volunteer: {
+          include: {
+            user: { select: { fullName: true } },
           },
         },
       },
@@ -187,6 +192,8 @@ router.get(
       title: del.donation?.title || 'Surplus Food Delivery',
       donorName: del.donation?.donor?.organizationName || 'Verified Donor',
       ngoName: ngoNameById.get(del.ngoId) || 'Partner NGO',
+      volunteerId: del.volunteerId || null,
+      volunteerName: del.volunteer?.user?.fullName || null,
       pickupAddress: del.pickupAddress,
       deliveryAddress: del.deliveryAddress,
       pickupLat: del.pickupLatitude ?? 12.9719,
@@ -198,11 +205,61 @@ router.get(
       category: del.donation?.foodCategory || 'Cooked Meals',
       status: del.status,
       timelineStep: stepMap[del.status] ?? 0,
+      isLocationSharing: Boolean(del.isLocationSharing),
+      lastVolunteerLat: del.lastVolunteerLat ?? null,
+      lastVolunteerLng: del.lastVolunteerLng ?? null,
+      lastLocationUpdatedAt: del.lastLocationUpdatedAt
+        ? new Date(del.lastLocationUpdatedAt).toISOString()
+        : null,
     }));
 
     return sendSuccess(res, 200, 'Deliveries fetched from database', {
       count: formatted.length,
       deliveries: formatted,
+    });
+  })
+);
+
+// GET /api/v1/catalog/deliveries/:deliveryId/location — lightweight real-time GPS polling endpoint
+router.get(
+  '/deliveries/:deliveryId/location',
+  asyncHandler(async (req, res) => {
+    const { deliveryId } = req.params;
+    const delivery = await prisma.delivery.findUnique({
+      where: { id: deliveryId },
+      select: {
+        id: true,
+        status: true,
+        isLocationSharing: true,
+        lastVolunteerLat: true,
+        lastVolunteerLng: true,
+        lastLocationUpdatedAt: true,
+        volunteer: {
+          select: {
+            user: { select: { fullName: true } },
+          },
+        },
+      },
+    });
+
+    if (!delivery) {
+      return res.status(404).json({
+        success: false,
+        statusCode: 404,
+        message: 'Delivery not found',
+      });
+    }
+
+    return sendSuccess(res, 200, 'Delivery live location fetched', {
+      deliveryId: delivery.id,
+      status: delivery.status,
+      isLocationSharing: Boolean(delivery.isLocationSharing),
+      latitude: delivery.lastVolunteerLat ?? null,
+      longitude: delivery.lastVolunteerLng ?? null,
+      updatedAt: delivery.lastLocationUpdatedAt
+        ? new Date(delivery.lastLocationUpdatedAt).toISOString()
+        : null,
+      volunteerName: delivery.volunteer?.user?.fullName || null,
     });
   })
 );
@@ -250,9 +307,10 @@ router.get(
       prisma.auditLog.count(),
     ]);
 
+    const isPostgres = String(process.env.DATABASE_URL || '').startsWith('postgres');
     return sendSuccess(res, 200, 'Database overview fetched', {
       connected: true,
-      engine: 'SQLite (Prisma)',
+      engine: isPostgres ? 'PostgreSQL (Prisma)' : 'SQLite (Prisma)',
       counts: { users, donors, ngos, donations, deliveries, requests, auditLogs },
     });
   })
