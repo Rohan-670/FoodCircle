@@ -95,13 +95,6 @@ export function VolunteerDashboardPage({ onNavigate }) {
     : 'Courier';
   const serviceWard = user?.serviceArea || user?.address || 'Active Dispatch';
 
-  const metrics = [
-    { label: 'Courier Status', value: 'Active', note: serviceWard },
-    { label: 'Current Task', value: activeTask ? activeTask.status : 'None', note: 'Dispatch status' },
-    { label: 'Available in Corridor', value: String(availableTasks.length), note: 'Near you' },
-    { label: 'Completed Deliveries', value: '9', note: '100% verified handoffs' },
-  ];
-
   return (
     <DashboardLayout
       roleLabel="Volunteer"
@@ -110,7 +103,6 @@ export function VolunteerDashboardPage({ onNavigate }) {
       sidebarItems={sidebarItems}
       activeSection={section}
       onSectionChange={setSection}
-      metrics={metrics}
     >
       {feedback && (
         <div style={{ backgroundColor: 'var(--color-mint)', border: '1px solid var(--color-mint-border)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', fontSize: '0.88rem', color: 'var(--color-forest)', fontWeight: 600, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
