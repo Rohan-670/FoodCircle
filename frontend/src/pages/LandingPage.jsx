@@ -46,13 +46,7 @@ export function LandingPage({ onNavigate }) {
       {/* Hero Section */}
       <section className="hero-banner-accent hero-dot-grid" style={{ padding: '2.75rem 2rem' }}>
         <div style={{ maxWidth: '760px', margin: '0 auto', textAlign: 'center' }}>
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', marginBottom: '0.75rem' }}>
-            <Badge tone="forest">FoodCircle Platform</Badge>
-            <Badge tone="mint">Verified NGO Network</Badge>
-            <Badge tone="terracotta">Live Telematics</Badge>
-          </div>
-
-          <h1 className="hero-title-lead" style={{ fontSize: 'clamp(2rem, 4.2vw, 2.9rem)', margin: '0.5rem 0 0.9rem' }}>
+          <h1 className="hero-title-lead" style={{ fontSize: 'clamp(2rem, 4.2vw, 2.9rem)', margin: '0 0 0.9rem' }}>
             Connecting surplus food with <span className="hero-title-highlight">those who need it</span>.
           </h1>
 
