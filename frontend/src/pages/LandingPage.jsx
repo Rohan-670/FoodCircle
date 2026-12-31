@@ -30,20 +30,6 @@ export function LandingPage({ onNavigate }) {
     };
   }, []);
 
-  const featured = donations[0] || {
-    id: 'd-fallback',
-    title: 'Surplus Prepared Meals',
-    donorName: 'Central Kitchen',
-    pickupAddress: 'Koramangala, Bengaluru',
-    quantity: 100,
-    unit: 'meals',
-    dietary: 'Pure Veg',
-    urgency: 'HIGH',
-    hoursRemaining: 4,
-    holdingTemp: '68°C',
-    slaMinutes: 45,
-  };
-
   const filteredSurplus = donations.filter((d) => {
     if (selectedCategory !== 'ALL' && d.category !== selectedCategory) return false;
     if (selectedRadius === '5 km' && (d.distanceKm || 0) > 5) return false;
@@ -58,93 +44,55 @@ export function LandingPage({ onNavigate }) {
   return (
     <PageContainer showMockBanner={false}>
       {/* Hero Section */}
-      <section className="hero-banner-accent hero-dot-grid">
-        <div style={{ display: 'grid', gridTemplateColumns: '1.25fr 0.95fr', gap: '2rem', alignItems: 'center' }}>
-          <div>
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '0.5rem' }}>
-              <Badge tone="forest">FoodCircle Platform</Badge>
-              <Badge tone="mint">Verified NGO Network</Badge>
-              <Badge tone="terracotta">Live Telematics</Badge>
-            </div>
-
-            <h1 className="hero-title-lead" style={{ fontSize: '2.6rem', margin: '0.5rem 0 0.85rem' }}>
-              Connecting surplus food with <span className="hero-title-highlight">those who need it</span>.
-            </h1>
-
-            <p className="hero-lead" style={{ fontSize: '1.02rem', maxWidth: '54ch', marginBottom: '1.25rem' }}>
-              FoodCircle is a smart platform for coordinating surplus food donations, NGO requirements, volunteers, and live delivery tracking.
-            </p>
-
-            <div className="hero-cta-pills">
-              <Button
-                size="lg"
-                className="btn-pill"
-                onClick={() => onNavigate('donor-dashboard')}
-              >
-                Donate Surplus
-              </Button>
-              <Button
-                variant="secondary"
-                size="lg"
-                className="btn-pill"
-                onClick={() => onNavigate('ngo-dashboard')}
-              >
-                Find Food
-              </Button>
-              <Button
-                variant="ghost"
-                size="lg"
-                className="btn-pill"
-                onClick={() => onNavigate('volunteer-dashboard')}
-              >
-                Live Map
-              </Button>
-              <Button
-                variant="ghost"
-                size="lg"
-                className="btn-pill"
-                onClick={() => onNavigate('leaderboard')}
-              >
-                Leaderboard
-              </Button>
-            </div>
+      <section className="hero-banner-accent hero-dot-grid" style={{ padding: '2.75rem 2rem' }}>
+        <div style={{ maxWidth: '760px', margin: '0 auto', textAlign: 'center' }}>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', marginBottom: '0.75rem' }}>
+            <Badge tone="forest">FoodCircle Platform</Badge>
+            <Badge tone="mint">Verified NGO Network</Badge>
+            <Badge tone="terracotta">Live Telematics</Badge>
           </div>
 
-          {/* Featured Live Batch */}
-          <Card
-            title={featured.title}
-            subtitle={featured.donorName}
-            badge={<Badge tone="terracotta">{featured.hoursRemaining}h left</Badge>}
-            footer={
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-                <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                  {featured.pickupAddress}
-                </span>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => onNavigate('details', featured.id)}
-                >
-                  View Details →
-                </Button>
-              </div>
-            }
-          >
-            <div style={{ display: 'grid', gap: '0.5rem', fontSize: '0.88rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>Quantity:</span>
-                <strong>{featured.quantity} {featured.unit} ({featured.dietary})</strong>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>Temperature:</span>
-                <span style={{ color: 'var(--color-forest)', fontWeight: 600 }}>{featured.holdingTemp}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>Dispatch SLA:</span>
-                <strong>~{featured.slaMinutes} mins</strong>
-              </div>
-            </div>
-          </Card>
+          <h1 className="hero-title-lead" style={{ fontSize: 'clamp(2rem, 4.2vw, 2.9rem)', margin: '0.5rem 0 0.9rem' }}>
+            Connecting surplus food with <span className="hero-title-highlight">those who need it</span>.
+          </h1>
+
+          <p className="hero-lead" style={{ fontSize: '1.05rem', maxWidth: '60ch', margin: '0 auto 1.5rem' }}>
+            FoodCircle is a smart platform for coordinating surplus food donations, NGO requirements, volunteers, and live delivery tracking.
+          </p>
+
+          <div className="hero-cta-pills" style={{ justifyContent: 'center', marginTop: '0' }}>
+            <Button
+              size="lg"
+              className="btn-pill"
+              onClick={() => onNavigate('donor-dashboard')}
+            >
+              Donate Surplus
+            </Button>
+            <Button
+              variant="secondary"
+              size="lg"
+              className="btn-pill"
+              onClick={() => onNavigate('ngo-dashboard')}
+            >
+              Find Food
+            </Button>
+            <Button
+              variant="ghost"
+              size="lg"
+              className="btn-pill"
+              onClick={() => onNavigate('volunteer-dashboard')}
+            >
+              Live Map
+            </Button>
+            <Button
+              variant="ghost"
+              size="lg"
+              className="btn-pill"
+              onClick={() => onNavigate('leaderboard')}
+            >
+              Leaderboard
+            </Button>
+          </div>
         </div>
       </section>
 
