@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { io } from 'socket.io-client';
-import { Card, Button } from './ui';
+import { Card } from './ui';
 import DeliveryMap from './DeliveryMap';
 import { useAuth } from '../context/AuthContext';
 import { updateVolunteerLocation, stopVolunteerLocation } from '../services/deliveryService';
@@ -185,7 +185,7 @@ export function LiveDeliveryTracker({
       (err) => {
         setIsSharingGps(false);
         setBroadcastState('idle');
-        setGpsStatus(`GPS unavailable: ${err.message}. Click "Share My Live GPS" to retry.`);
+        setGpsStatus(`GPS unavailable: ${err.message}. Click "Enable Live Location" to retry.`);
       },
       { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }
     );
@@ -436,7 +436,8 @@ export function LiveDeliveryTracker({
         {/* Real Leaflet Map */}
         <div style={{ marginBottom: '1rem' }}>
           <DeliveryMap
-            height="320px"
+            key={task.id}
+            height="400px"
             pickup={{ lat: pLat, lng: pLng, name: task.donorName, address: task.pickupAddress }}
             delivery={{ lat: dLat, lng: dLng, name: task.ngoName, address: task.deliveryAddress }}
             volunteerLocation={{
@@ -543,6 +544,24 @@ export function LiveDeliveryTracker({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            {!isCompleted && (
+              <button
+                type="button"
+                onClick={handleToggleRealGps}
+                style={{
+                  backgroundColor: isSharingGps ? '#dc2626' : '#16a34a',
+                  border: 'none',
+                  color: '#ffffff',
+                  fontWeight: 600,
+                  padding: '0.42rem 0.85rem',
+                  borderRadius: 'var(--radius-sm)',
+                  cursor: 'pointer',
+                  fontSize: '0.78rem',
+                }}
+              >
+                {isSharingGps ? 'Stop Live Location' : 'Enable Live Location'}
+              </button>
+            )}
             <button
               type="button"
               onClick={handlePrevStage}
@@ -579,51 +598,6 @@ export function LiveDeliveryTracker({
           </div>
         </div>
       </div>
-
-      {/* Real GPS Controls */}
-      <Card title="Real-Time Volunteer GPS Tracking">
-          <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.4rem' }}>
-              <span>Live Tracking:</span>
-              <strong style={{ color: showLiveMarker ? 'var(--color-forest)' : 'inherit' }}>
-                {isSharingGps
-                  ? broadcastState === 'live'
-                    ? '● Broadcasting to Server'
-                    : '● Active on This Device'
-                  : showLiveMarker
-                  ? '● Receiving Live Updates'
-                  : 'Off / Waiting'}
-              </strong>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.4rem' }}>
-              <span>Sync Channel:</span>
-              <strong>Socket.IO + Live 4s Auto-Sync</strong>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.4rem' }}>
-              <span>Map Engine:</span>
-              <strong>{import.meta.env.VITE_MAP_API_KEY ? 'Google Maps / OSM' : 'OpenStreetMap / CARTO'}</strong>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-              <span>Position Source:</span>
-              <strong>
-                {realCoords
-                  ? isSharingGps
-                    ? `Device GPS${gpsAccuracy ? ` (±${Math.round(gpsAccuracy)}m)` : ''}`
-                    : 'Volunteer Live GPS'
-                  : 'Awaiting Permission'}
-              </strong>
-            </div>
-
-          <Button
-              variant={isSharingGps ? 'primary' : 'secondary'}
-              size="sm"
-              onClick={handleToggleRealGps}
-              disabled={isCompleted}
-            >
-              {isSharingGps ? 'Stop Sharing GPS' : 'Share My Live GPS'}
-            </Button>
-          </div>
-      </Card>
     </div>
   );
 }

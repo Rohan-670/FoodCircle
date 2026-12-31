@@ -41,8 +41,11 @@ export function DeliveryMap({
   const mapInstanceRef = useRef(null);
   const staticLayersRef = useRef([]);
   const volunteerMarkerRef = useRef(null);
+  const accuracyCircleRef = useRef(null);
+  const trailLineRef = useRef(null);
+  const trailCoordsRef = useRef([]);
   const hasFittedBoundsRef = useRef(false);
-  const hasCenteredVolunteerRef = useRef(false);
+  const followVolunteerRef = useRef(true);
 
   // Initialize map once
   useEffect(() => {
@@ -79,6 +82,10 @@ export function DeliveryMap({
 
     tileLayer.addTo(map);
 
+    map.on('dragstart', () => {
+      followVolunteerRef.current = false;
+    });
+
     mapInstanceRef.current = map;
 
     return () => {
@@ -86,7 +93,11 @@ export function DeliveryMap({
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
         volunteerMarkerRef.current = null;
+        accuracyCircleRef.current = null;
+        trailLineRef.current = null;
+        trailCoordsRef.current = [];
         hasFittedBoundsRef.current = false;
+        followVolunteerRef.current = true;
       }
     };
   }, []);
@@ -164,7 +175,7 @@ export function DeliveryMap({
     }
   }, [pickup, delivery, route]);
 
-  // Smoothly update live courier marker position without rebuilding map
+  // Smoothly update live volunteer marker, accuracy halo, and real movement trail
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
@@ -185,30 +196,84 @@ export function DeliveryMap({
       const volName = escapeHtml(volunteerLocation.name || 'Volunteer Live GPS');
       const popupHtml = `<div style="font-family:Inter,sans-serif;font-size:13px;">
         <strong>${volName}</strong><br/>
-        <span style="color:#06571a;">● Live Coordinates</span><br/>
+        <span style="color:#06571a;">● Live</span><br/>
         <small style="color:#334155;">${volunteerLocation.lat}, ${volunteerLocation.lng}</small>${accuracyLabel}${updatedLabel}
       </div>`;
 
+      // Record real movement trail when coordinates change
+      const prev = trailCoordsRef.current[trailCoordsRef.current.length - 1];
+      const moved =
+        !prev ||
+        Math.abs(prev[0] - pos[0]) > 0.00001 ||
+        Math.abs(prev[1] - pos[1]) > 0.00001;
+      if (moved) {
+        trailCoordsRef.current = [...trailCoordsRef.current, pos].slice(-200);
+      }
+
+      if (trailCoordsRef.current.length > 1) {
+        if (!trailLineRef.current) {
+          trailLineRef.current = L.polyline(trailCoordsRef.current, {
+            color: '#16a34a',
+            weight: 5,
+            opacity: 0.9,
+            lineCap: 'round',
+            lineJoin: 'round',
+          }).addTo(map);
+        } else {
+          trailLineRef.current.setLatLngs(trailCoordsRef.current);
+        }
+      }
+
+      if (typeof volunteerLocation.accuracy === 'number' && volunteerLocation.accuracy > 0) {
+        const radius = Math.min(volunteerLocation.accuracy, 500);
+        if (!accuracyCircleRef.current) {
+          accuracyCircleRef.current = L.circle(pos, {
+            radius,
+            color: '#16a34a',
+            weight: 1.5,
+            opacity: 0.5,
+            fillColor: '#22c55e',
+            fillOpacity: 0.14,
+          }).addTo(map);
+        } else {
+          accuracyCircleRef.current.setLatLng(pos);
+          accuracyCircleRef.current.setRadius(radius);
+        }
+      } else if (accuracyCircleRef.current) {
+        map.removeLayer(accuracyCircleRef.current);
+        accuracyCircleRef.current = null;
+      }
+
       if (!volunteerMarkerRef.current) {
         volunteerMarkerRef.current = L.marker(pos, {
-          icon: createPinIcon('🛵', '#06571a', 'Live', false),
+          icon: createPinIcon('🛵', '#16a34a', 'Live', false),
           zIndexOffset: 1000,
         })
           .bindPopup(popupHtml)
           .addTo(map);
+        map.setView(pos, Math.max(map.getZoom(), 15), { animate: true });
       } else {
         volunteerMarkerRef.current.setLatLng(pos);
         volunteerMarkerRef.current.setPopupContent(popupHtml);
+        if (followVolunteerRef.current && moved) {
+          map.panTo(pos, { animate: true, duration: 0.6 });
+        }
       }
-
-      if (!hasCenteredVolunteerRef.current) {
-        map.panTo(pos, { animate: false });
-        hasCenteredVolunteerRef.current = true;
+    } else {
+      if (volunteerMarkerRef.current) {
+        map.removeLayer(volunteerMarkerRef.current);
+        volunteerMarkerRef.current = null;
       }
-    } else if (volunteerMarkerRef.current) {
-      map.removeLayer(volunteerMarkerRef.current);
-      volunteerMarkerRef.current = null;
-      hasCenteredVolunteerRef.current = false;
+      if (accuracyCircleRef.current) {
+        map.removeLayer(accuracyCircleRef.current);
+        accuracyCircleRef.current = null;
+      }
+      if (trailLineRef.current) {
+        map.removeLayer(trailLineRef.current);
+        trailLineRef.current = null;
+      }
+      trailCoordsRef.current = [];
+      followVolunteerRef.current = true;
     }
   }, [volunteerLocation]);
 
@@ -220,7 +285,8 @@ export function DeliveryMap({
       volunteerLocation?.lat != null &&
       volunteerLocation?.lng != null
     ) {
-      map.setView([volunteerLocation.lat, volunteerLocation.lng], Math.max(map.getZoom(), 15), {
+      followVolunteerRef.current = true;
+      map.setView([volunteerLocation.lat, volunteerLocation.lng], Math.max(map.getZoom(), 16), {
         animate: true,
       });
       volunteerMarkerRef.current?.openPopup();
