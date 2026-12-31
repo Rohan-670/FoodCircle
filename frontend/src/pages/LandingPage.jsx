@@ -1,10 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { PageContainer, Card, Badge, Button } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
-import {
-  MOCK_METRO_HUBS,
-  MOCK_IMPACT_METRICS,
-} from '../data/mockData';
+import { MOCK_METRO_HUBS } from '../data/mockData';
 import { getStoredDonations, getDonorLeaderboard, getStoredNgos } from '../data/store';
 
 export function LandingPage({ onNavigate }) {
@@ -148,33 +145,6 @@ export function LandingPage({ onNavigate }) {
               </div>
             </div>
           </Card>
-        </div>
-      </section>
-
-      {/* Impact Metric KPIs */}
-      <section className="impact-kpi-bar">
-        <div className="impact-kpi-card">
-          <div className="impact-kpi-num">{MOCK_IMPACT_METRICS.mealsRescued}</div>
-          <div className="impact-kpi-sub">Food Rescued</div>
-          <div className="impact-kpi-detail">{MOCK_IMPACT_METRICS.mealsEstimated} delivered to shelters</div>
-        </div>
-
-        <div className="impact-kpi-card">
-          <div className="impact-kpi-num">{MOCK_IMPACT_METRICS.verifiedNgos}</div>
-          <div className="impact-kpi-sub">Verified NGOs</div>
-          <div className="impact-kpi-detail">Active community kitchens</div>
-        </div>
-
-        <div className="impact-kpi-card">
-          <div className="impact-kpi-num">{MOCK_IMPACT_METRICS.activeVolunteers}</div>
-          <div className="impact-kpi-sub">Active Couriers</div>
-          <div className="impact-kpi-detail">Live GPS route coordination</div>
-        </div>
-
-        <div className="impact-kpi-card">
-          <div className="impact-kpi-num">{MOCK_IMPACT_METRICS.avgDispatchSla}</div>
-          <div className="impact-kpi-sub">Average Delivery</div>
-          <div className="impact-kpi-detail">From kitchen to distribution</div>
         </div>
       </section>
 
