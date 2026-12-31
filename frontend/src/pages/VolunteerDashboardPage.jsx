@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import DashboardLayout from '../layouts/DashboardLayout';
 import { Card, Badge, Button } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { getStoredDeliveries, updateStoredDelivery, syncFromDatabase } from '../data/store';
+import { acceptTask as acceptDeliveryApi, updateDeliveryStatus as updateDeliveryStatusApi } from '../services/deliveryService';
 import LiveDeliveryTracker from '../components/LiveDeliveryTracker';
 
 const WORKFLOW_STEPS = [
@@ -21,6 +22,15 @@ export function VolunteerDashboardPage({ onNavigate }) {
   const [timelineStep, setTimelineStep] = useState(1);
   const [feedback, setFeedback] = useState('');
 
+  const myVolunteerProfileId = user?.volunteerProfile?.id || null;
+  const isMyDelivery = (d) => {
+    if (!d) return false;
+    if (user?.role === 'ADMIN') return true;
+    if (myVolunteerProfileId && d.volunteerId === myVolunteerProfileId) return true;
+    if (user?.id && d.volunteerUserId === user.id) return true;
+    return false;
+  };
+
   useEffect(() => {
     const load = () => {
       const list = getStoredDeliveries();
@@ -30,11 +40,17 @@ export function VolunteerDashboardPage({ onNavigate }) {
           const refreshed = list.find((t) => t.id === prev.id);
           if (refreshed) return refreshed;
         }
-        const assigned =
-          list.find((t) => t.status !== 'PENDING_VOLUNTEER' && t.status !== 'DELIVERY_CONFIRMED') ||
-          list[0];
+        const mine = list.filter((t) => {
+          if (t.status === 'PENDING_VOLUNTEER' || t.status === 'DELIVERY_CONFIRMED') return false;
+          if (user?.role === 'ADMIN') return true;
+          return (
+            (myVolunteerProfileId && t.volunteerId === myVolunteerProfileId) ||
+            (user?.id && t.volunteerUserId === user.id)
+          );
+        });
+        const assigned = mine[0] || null;
         if (assigned) setTimelineStep(assigned.timelineStep ?? 1);
-        return assigned || null;
+        return assigned;
       });
     };
 
@@ -42,50 +58,89 @@ export function VolunteerDashboardPage({ onNavigate }) {
     syncFromDatabase().then(load);
     window.addEventListener('fc-store-updated', load);
     return () => window.removeEventListener('fc-store-updated', load);
-  }, []);
+  }, [user?.id, user?.role, myVolunteerProfileId]);
 
-  const availableTasks = deliveries.filter((t) => t.status === 'PENDING_VOLUNTEER');
+  const availableTasks = useMemo(
+    () => deliveries.filter((t) => t.status === 'PENDING_VOLUNTEER'),
+    [deliveries]
+  );
 
-  const handleAdvanceStep = () => {
-    if (!activeTask || timelineStep >= WORKFLOW_STEPS.length - 1) return;
+  const completedDeliveries = useMemo(
+    () =>
+      deliveries.filter(
+        (t) => t.status === 'DELIVERY_CONFIRMED' && isMyDelivery(t)
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [deliveries, user?.id, user?.role, myVolunteerProfileId]
+  );
 
-    const nextStep = timelineStep + 1;
-    setTimelineStep(nextStep);
-    const nextStatus = WORKFLOW_STEPS[nextStep];
-
-    const updatedTask = {
-      ...activeTask,
+  const applyStatusUpdate = async (task, nextStatus, nextStep) => {
+    const nowIso = new Date().toISOString();
+    const patch = {
       status: nextStatus,
       timelineStep: nextStep,
+      volunteerId: task.volunteerId || myVolunteerProfileId,
+      volunteerUserId: task.volunteerUserId || user?.id || null,
+      volunteerName: task.volunteerName || user?.fullName || null,
+      ...(nextStatus === 'DELIVERY_CONFIRMED' ? { deliveredAt: nowIso } : {}),
     };
-    setActiveTask(updatedTask);
-    const updatedList = updateStoredDelivery(activeTask.id, {
-      status: nextStatus,
-      timelineStep: nextStep,
-    });
+
+    setTimelineStep(nextStep);
+    setActiveTask({ ...task, ...patch });
+    const updatedList = updateStoredDelivery(task.id, patch);
     setDeliveries(updatedList);
 
-    setFeedback(`Status updated to: ${nextStatus}`);
+    try {
+      await updateDeliveryStatusApi(task.id, nextStatus);
+      await syncFromDatabase();
+    } catch {
+      // Keeps local state updated even if offline or non-DB task ID
+    }
+
+    setFeedback(
+      nextStatus === 'DELIVERY_CONFIRMED'
+        ? 'Delivery completed and added to your Completed Deliveries count.'
+        : `Status updated to: ${nextStatus}`
+    );
     setTimeout(() => setFeedback(''), 4000);
   };
 
-  const handleAcceptTask = (task) => {
-    const updatedList = updateStoredDelivery(task.id, {
+  const handleAdvanceStep = () => {
+    if (!activeTask || timelineStep >= WORKFLOW_STEPS.length - 1) return;
+    const nextStep = timelineStep + 1;
+    applyStatusUpdate(activeTask, WORKFLOW_STEPS[nextStep], nextStep);
+  };
+
+  const handleAcceptTask = async (task) => {
+    const patch = {
       status: 'VOLUNTEER_ASSIGNED',
       timelineStep: 1,
-    });
+      volunteerId: myVolunteerProfileId,
+      volunteerUserId: user?.id || null,
+      volunteerName: user?.fullName || null,
+    };
+
+    const updatedList = updateStoredDelivery(task.id, patch);
     setDeliveries(updatedList);
-    setActiveTask({ ...task, status: 'VOLUNTEER_ASSIGNED', timelineStep: 1 });
+    setActiveTask({ ...task, ...patch });
     setTimelineStep(1);
     setSection('assigned');
+
+    try {
+      await acceptDeliveryApi(task.id);
+      await syncFromDatabase();
+    } catch {
+      // Keeps optimistic local assignment if already claimed locally
+    }
+
     setFeedback(`Task "${task.title}" accepted! You are now assigned to pickup.`);
     setTimeout(() => setFeedback(''), 4000);
   };
 
   const sidebarItems = [
-    { id: 'assigned', label: 'Active Delivery', count: activeTask ? 1 : 0 },
+    { id: 'assigned', label: 'Active Delivery', count: activeTask && activeTask.status !== 'DELIVERY_CONFIRMED' ? 1 : 0 },
     { id: 'available', label: 'Available Tasks', count: availableTasks.length },
-    { id: 'history', label: 'Completed Deliveries', count: 9 },
+    { id: 'history', label: 'Completed Deliveries', count: completedDeliveries.length },
   ];
 
   const volunteerName =
@@ -111,6 +166,17 @@ export function VolunteerDashboardPage({ onNavigate }) {
         </div>
       )}
 
+      {section === 'assigned' && !activeTask && (
+        <Card title="No Active Delivery">
+          <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '0.85rem' }}>
+            You have no active delivery assigned right now. Accept a task from Available Tasks to start live tracking.
+          </p>
+          <Button size="sm" onClick={() => setSection('available')}>
+            View Available Tasks ({availableTasks.length})
+          </Button>
+        </Card>
+      )}
+
       {section === 'assigned' && activeTask && (
         <div className="form-stack">
           {/* Slide 5 Live Delivery Tracking Interactive Console */}
@@ -120,13 +186,7 @@ export function VolunteerDashboardPage({ onNavigate }) {
             onUpdateStatus={(newStatus) => {
               const stepIdx = WORKFLOW_STEPS.indexOf(newStatus);
               if (stepIdx !== -1) {
-                setTimelineStep(stepIdx);
-                const updatedList = updateStoredDelivery(activeTask.id, {
-                  status: newStatus,
-                  timelineStep: stepIdx,
-                });
-                setDeliveries(updatedList);
-                setActiveTask({ ...activeTask, status: newStatus, timelineStep: stepIdx });
+                applyStatusUpdate(activeTask, newStatus, stepIdx);
               }
             }}
           />
@@ -221,10 +281,42 @@ export function VolunteerDashboardPage({ onNavigate }) {
       )}
 
       {section === 'history' && (
-        <Card title="Completed Deliveries" badge={<Badge tone="forest">9 Completed</Badge>}>
-          <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-            All 9 completed deliveries verified with single-use cryptographic tokens.
-          </p>
+        <Card
+          title="Completed Deliveries"
+          badge={<Badge tone="forest">{completedDeliveries.length} Completed</Badge>}
+        >
+          {completedDeliveries.length === 0 ? (
+            <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
+              You have not completed any deliveries yet. Completed tasks will appear here automatically.
+            </p>
+          ) : (
+            <div className="table-wrap">
+              <table className="editorial-table">
+                <thead>
+                  <tr>
+                    <th>Batch</th>
+                    <th>Pickup</th>
+                    <th>Drop-off</th>
+                    <th>Completed</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {completedDeliveries.map((d) => (
+                    <tr key={d.id}>
+                      <td><strong>{d.title}</strong></td>
+                      <td>{d.pickupAddress}</td>
+                      <td>{d.deliveryAddress}</td>
+                      <td>
+                        {d.deliveredAt
+                          ? new Date(d.deliveredAt).toLocaleString()
+                          : 'Confirmed'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </Card>
       )}
     </DashboardLayout>

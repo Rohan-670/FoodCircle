@@ -78,3 +78,10 @@ export function confirmDelivery(deliveryId, token) {
     body: JSON.stringify({ token }),
   });
 }
+
+export function updateDeliveryStatus(deliveryId, status) {
+  return request(`/deliveries/${deliveryId}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  });
+}

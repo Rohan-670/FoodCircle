@@ -149,6 +149,20 @@ async function cancel(req, res, next) {
   }
 }
 
+async function updateStatus(req, res, next) {
+  try {
+    const delivery = await deliveryService.updateDeliveryStage(
+      req.user.id,
+      req.user.role,
+      req.params.deliveryId,
+      req.body?.status
+    );
+    return sendSuccess(res, 200, 'Delivery status updated', { delivery });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   requestVolunteer,
   listAvailable,
@@ -161,5 +175,6 @@ module.exports = {
   confirmPickup,
   startTransit,
   confirmDelivery,
+  updateStatus,
   cancel,
 };

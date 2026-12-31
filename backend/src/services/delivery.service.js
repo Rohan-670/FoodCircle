@@ -713,6 +713,92 @@ async function cancelDelivery(userId, role, deliveryId) {
   return sanitizeDeliveryForRole(updated, role, true);
 }
 
+/**
+ * Direct delivery stage update (used when advancing delivery without QR tokens).
+ */
+async function updateDeliveryStage(userId, role, deliveryId, nextStatus) {
+  const ALLOWED_STATUSES = [
+    'VOLUNTEER_ASSIGNED',
+    'PICKUP_CONFIRMED',
+    'IN_TRANSIT',
+    'DELIVERY_CONFIRMED',
+  ];
+
+  if (!ALLOWED_STATUSES.includes(nextStatus)) {
+    throw new AppError(`Invalid delivery status: "${nextStatus}".`, 400);
+  }
+
+  let volunteerProfile = null;
+  if (role === 'VOLUNTEER') {
+    volunteerProfile = await prisma.volunteerProfile.findUnique({
+      where: { userId },
+    });
+    if (!volunteerProfile) {
+      throw new AppError('Volunteer profile not found.', 404);
+    }
+  } else if (role !== 'ADMIN') {
+    throw new AppError('Only assigned volunteers or admins can update delivery status.', 403);
+  }
+
+  const delivery = await prisma.delivery.findUnique({ where: { id: deliveryId } });
+  if (!delivery) {
+    throw new AppError('Delivery task not found.', 404);
+  }
+
+  if (
+    role === 'VOLUNTEER' &&
+    delivery.volunteerId &&
+    delivery.volunteerId !== volunteerProfile.id
+  ) {
+    throw new AppError('Only the assigned volunteer can update this delivery.', 403);
+  }
+
+  const now = new Date();
+  const donationStatusMap = {
+    VOLUNTEER_ASSIGNED: 'ASSIGNED',
+    PICKUP_CONFIRMED: 'PICKED_UP',
+    IN_TRANSIT: 'IN_TRANSIT',
+    DELIVERY_CONFIRMED: 'DELIVERED',
+  };
+
+  const data = { status: nextStatus };
+  if (role === 'VOLUNTEER' && !delivery.volunteerId) {
+    data.volunteerId = volunteerProfile.id;
+  }
+  if (nextStatus === 'PICKUP_CONFIRMED' && !delivery.pickedUpAt) {
+    data.pickedUpAt = now;
+  }
+  if (nextStatus === 'DELIVERY_CONFIRMED') {
+    data.deliveredAt = delivery.deliveredAt || now;
+    data.isLocationSharing = false;
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const updatedDelivery = await tx.delivery.update({
+      where: { id: deliveryId },
+      data,
+    });
+
+    await tx.donation.update({
+      where: { id: delivery.donationId },
+      data: { status: donationStatusMap[nextStatus] },
+    });
+
+    return updatedDelivery;
+  });
+
+  if (nextStatus === 'DELIVERY_CONFIRMED') {
+    deliverySocket.emitLocationStopped(deliveryId);
+  }
+  deliverySocket.emitDeliveryStatus(deliveryId, {
+    deliveryId,
+    status: updated.status,
+    updatedAt: now.toISOString(),
+  });
+
+  return sanitizeDeliveryForRole(updated, role, true);
+}
+
 module.exports = {
   requestVolunteerForDonation,
   listAvailableTasks,
@@ -725,5 +811,6 @@ module.exports = {
   confirmPickupByQr,
   startTransit,
   confirmDeliveryByQr,
+  updateDeliveryStage,
   cancelDelivery,
 };

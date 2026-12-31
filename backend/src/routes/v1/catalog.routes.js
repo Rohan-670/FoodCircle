@@ -160,12 +160,12 @@ router.get(
       include: {
         donation: {
           include: {
-            donor: { select: { organizationName: true } },
+            donor: { select: { userId: true, organizationName: true } },
           },
         },
         volunteer: {
           include: {
-            user: { select: { fullName: true } },
+            user: { select: { id: true, fullName: true } },
           },
         },
       },
@@ -191,8 +191,10 @@ router.get(
       id: del.id,
       title: del.donation?.title || 'Surplus Food Delivery',
       donorName: del.donation?.donor?.organizationName || 'Verified Donor',
+      donorUserId: del.donation?.donor?.userId || null,
       ngoName: ngoNameById.get(del.ngoId) || 'Partner NGO',
       volunteerId: del.volunteerId || null,
+      volunteerUserId: del.volunteer?.user?.id || null,
       volunteerName: del.volunteer?.user?.fullName || null,
       pickupAddress: del.pickupAddress,
       deliveryAddress: del.deliveryAddress,
@@ -205,6 +207,7 @@ router.get(
       category: del.donation?.foodCategory || 'Cooked Meals',
       status: del.status,
       timelineStep: stepMap[del.status] ?? 0,
+      deliveredAt: del.deliveredAt ? new Date(del.deliveredAt).toISOString() : null,
       isLocationSharing: Boolean(del.isLocationSharing),
       lastVolunteerLat: del.lastVolunteerLat ?? null,
       lastVolunteerLng: del.lastVolunteerLng ?? null,

@@ -65,6 +65,13 @@ router.post(
   deliveryController.confirmDelivery
 );
 
+// Direct delivery stage progression (assigned Volunteer or Admin)
+router.patch(
+  '/:deliveryId/status',
+  authorize('VOLUNTEER', 'ADMIN'),
+  deliveryController.updateStatus
+);
+
 // Cancel delivery (NGO or Admin)
 router.patch(
   '/:deliveryId/cancel',

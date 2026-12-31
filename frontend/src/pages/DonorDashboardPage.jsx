@@ -7,6 +7,7 @@ import {
   addStoredDonation,
   getStoredRequests,
   getStoredNgos,
+  getStoredDeliveries,
   updateStoredRequest,
   updateStoredDonationStatus,
   createDeliveryFromAcceptance,
@@ -19,6 +20,7 @@ export function DonorDashboardPage({ onNavigate }) {
   const [donations, setDonations] = useState([]);
   const [requests, setRequests] = useState([]);
   const [partnerNgos, setPartnerNgos] = useState([]);
+  const [deliveries, setDeliveries] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [newBatch, setNewBatch] = useState({
@@ -38,6 +40,7 @@ export function DonorDashboardPage({ onNavigate }) {
       setDonations(getStoredDonations());
       setRequests(getStoredRequests());
       setPartnerNgos(getStoredNgos());
+      setDeliveries(getStoredDeliveries());
     };
     sync();
     window.addEventListener('fc-store-updated', sync);
@@ -48,11 +51,17 @@ export function DonorDashboardPage({ onNavigate }) {
     };
   }, []);
 
+  const completedDeliveries = deliveries.filter((d) => {
+    if (d.status !== 'DELIVERY_CONFIRMED') return false;
+    if (user?.role === 'ADMIN') return true;
+    return (user?.id && d.donorUserId === user.id) || d.donorName === donorOrg;
+  });
+
   const sidebarItems = [
     { id: 'overview', label: 'Active Listings', count: donations.length },
     { id: 'requests', label: 'Incoming Requests', count: requests.filter((r) => r.status === 'PENDING').length },
     { id: 'partners', label: 'Partner NGOs', count: partnerNgos.length },
-    { id: 'history', label: 'Completed Deliveries', count: 14 },
+    { id: 'history', label: 'Completed Deliveries', count: completedDeliveries.length },
   ];
 
   const metrics = [
@@ -289,10 +298,40 @@ export function DonorDashboardPage({ onNavigate }) {
       )}
 
       {section === 'history' && (
-        <Card title="Completed Deliveries" badge={<Badge tone="forest">14 Completed</Badge>}>
-          <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-            14 surplus food batches successfully delivered and confirmed.
-          </p>
+        <Card
+          title="Completed Deliveries"
+          badge={<Badge tone="forest">{completedDeliveries.length} Completed</Badge>}
+        >
+          {completedDeliveries.length === 0 ? (
+            <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
+              No completed deliveries recorded yet. Completed donations will appear here automatically.
+            </p>
+          ) : (
+            <div className="table-wrap">
+              <table className="editorial-table">
+                <thead>
+                  <tr>
+                    <th>Batch</th>
+                    <th>NGO</th>
+                    <th>Completed</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {completedDeliveries.map((d) => (
+                    <tr key={d.id}>
+                      <td><strong>{d.title}</strong></td>
+                      <td>{d.ngoName}</td>
+                      <td>
+                        {d.deliveredAt
+                          ? new Date(d.deliveredAt).toLocaleString()
+                          : 'Confirmed'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </Card>
       )}
 
