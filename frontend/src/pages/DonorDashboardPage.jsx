@@ -14,7 +14,7 @@ import {
 
 export function DonorDashboardPage({ onNavigate }) {
   const { user } = useAuth();
-  const donorOrg = user?.role === 'DONOR' && user?.organizationName ? user.organizationName : 'Saffron Courtyard Banquets';
+  const donorOrg = user?.organizationName || user?.fullName || 'Donor Hub';
   const [section, setSection] = useState('overview');
   const [donations, setDonations] = useState([]);
   const [requests, setRequests] = useState([]);

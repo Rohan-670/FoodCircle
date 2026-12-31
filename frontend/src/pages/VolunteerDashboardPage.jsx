@@ -88,8 +88,15 @@ export function VolunteerDashboardPage({ onNavigate }) {
     { id: 'history', label: 'Completed Deliveries', count: 9 },
   ];
 
+  const volunteerName =
+    user?.fullName || user?.name || user?.email?.split('@')[0] || 'Volunteer';
+  const courierCode = user?.id
+    ? `FC-${String(user.id).slice(0, 8).toUpperCase()}`
+    : 'Courier';
+  const serviceWard = user?.serviceArea || user?.address || 'Active Dispatch';
+
   const metrics = [
-    { label: 'Courier Status', value: 'Active', note: 'Central Ward' },
+    { label: 'Courier Status', value: 'Active', note: serviceWard },
     { label: 'Current Task', value: activeTask ? activeTask.status : 'None', note: 'Dispatch status' },
     { label: 'Available in Corridor', value: String(availableTasks.length), note: 'Near you' },
     { label: 'Completed Deliveries', value: '9', note: '100% verified handoffs' },
@@ -98,8 +105,8 @@ export function VolunteerDashboardPage({ onNavigate }) {
   return (
     <DashboardLayout
       roleLabel="Volunteer"
-      title="Charlie Verma — Dispatch"
-      subtitle="Courier ID: FC-VOL-9941 • Central Logistics Ward"
+      title={`${volunteerName} — Dispatch`}
+      subtitle={`Courier ID: ${courierCode} • ${serviceWard}`}
       sidebarItems={sidebarItems}
       activeSection={section}
       onSectionChange={setSection}

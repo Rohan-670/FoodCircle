@@ -14,7 +14,7 @@ import {
 
 export function NgoDashboardPage({ onNavigate }) {
   const { user } = useAuth();
-  const ngoOrg = user?.role === 'NGO' && user?.organizationName ? user.organizationName : 'Asha Kiran Food Relief Hub';
+  const ngoOrg = user?.organizationName || user?.fullName || 'NGO Portal';
   const [section, setSection] = useState('recommended');
   const [recommendations, setRecommendations] = useState([]);
   const [donations, setDonations] = useState([]);
