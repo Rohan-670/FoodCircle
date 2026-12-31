@@ -6,6 +6,7 @@ import {
   getStoredDonations,
   addStoredDonation,
   getStoredRequests,
+  getStoredNgos,
   updateStoredRequest,
   updateStoredDonationStatus,
   createDeliveryFromAcceptance,
@@ -17,6 +18,7 @@ export function DonorDashboardPage({ onNavigate }) {
   const [section, setSection] = useState('overview');
   const [donations, setDonations] = useState([]);
   const [requests, setRequests] = useState([]);
+  const [partnerNgos, setPartnerNgos] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [newBatch, setNewBatch] = useState({
@@ -35,6 +37,7 @@ export function DonorDashboardPage({ onNavigate }) {
     const sync = () => {
       setDonations(getStoredDonations());
       setRequests(getStoredRequests());
+      setPartnerNgos(getStoredNgos());
     };
     sync();
     window.addEventListener('fc-store-updated', sync);
@@ -48,6 +51,7 @@ export function DonorDashboardPage({ onNavigate }) {
   const sidebarItems = [
     { id: 'overview', label: 'Active Listings', count: donations.length },
     { id: 'requests', label: 'Incoming Requests', count: requests.filter((r) => r.status === 'PENDING').length },
+    { id: 'partners', label: 'Partner NGOs', count: partnerNgos.length },
     { id: 'history', label: 'Completed Deliveries', count: 14 },
   ];
 
@@ -249,6 +253,36 @@ export function DonorDashboardPage({ onNavigate }) {
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {section === 'partners' && (
+        <Card
+          title="Verified Community Kitchens Nearby"
+          subtitle="Partner NGOs registered and ready to receive surplus food batches."
+          badge={<Badge tone="forest">{partnerNgos.length} Active</Badge>}
+        >
+          {partnerNgos.length === 0 ? (
+            <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+              No verified partner NGOs found yet.
+            </p>
+          ) : (
+            <div className="grid-3">
+              {partnerNgos.map((fb) => (
+                <Card
+                  key={fb.id}
+                  title={fb.name}
+                  subtitle={`${fb.distanceKm} km away • ${fb.turnaroundSla} delivery`}
+                  badge={<Badge tone="forest">Active</Badge>}
+                >
+                  <div style={{ fontSize: '0.82rem', display: 'grid', gap: '0.3rem' }}>
+                    <div><strong>Capacity:</strong> {fb.capacityKg} kg buffer</div>
+                    <div style={{ color: 'var(--text-secondary)' }}>{fb.address}</div>
+                  </div>
+                </Card>
+              ))}
             </div>
           )}
         </Card>

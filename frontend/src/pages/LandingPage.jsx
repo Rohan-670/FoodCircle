@@ -1,24 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { PageContainer, Card, Badge, Button } from '../components/ui';
+import { PageContainer, Badge, Button } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
-import { MOCK_METRO_HUBS } from '../data/mockData';
-import { getStoredDonations, getDonorLeaderboard, getStoredNgos } from '../data/store';
+import { getDonorLeaderboard } from '../data/store';
 
 export function LandingPage({ onNavigate }) {
   const { user } = useAuth();
   const role = user?.role;
-  const [donations, setDonations] = useState(getStoredDonations());
-  const [foodBanks, setFoodBanks] = useState(getStoredNgos());
   const [topDonors, setTopDonors] = useState(() => getDonorLeaderboard('ALL').slice(0, 3));
-  const [selectedHub, setSelectedHub] = useState('blr-central');
-  const [selectedRadius, setSelectedRadius] = useState('5 km');
-  const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [expandedFaq, setExpandedFaq] = useState(null);
 
   useEffect(() => {
     const sync = () => {
-      setDonations(getStoredDonations());
-      setFoodBanks(getStoredNgos());
       setTopDonors(getDonorLeaderboard('ALL').slice(0, 3));
     };
     sync();
@@ -29,13 +21,6 @@ export function LandingPage({ onNavigate }) {
       window.removeEventListener('storage', sync);
     };
   }, []);
-
-  const filteredSurplus = donations.filter((d) => {
-    if (selectedCategory !== 'ALL' && d.category !== selectedCategory) return false;
-    if (selectedRadius === '5 km' && (d.distanceKm || 0) > 5) return false;
-    if (selectedRadius === '10 km' && (d.distanceKm || 0) > 10) return false;
-    return true;
-  });
 
   const toggleFaq = (index) => {
     setExpandedFaq(expandedFaq === index ? null : index);
@@ -167,166 +152,6 @@ export function LandingPage({ onNavigate }) {
               </Button>
             </div>
           )}
-        </div>
-      </section>
-
-      {/* Reactive Surplus Locator */}
-      <section className="geo-locator-shell">
-        <div className="geo-locator-header">
-          <div>
-            <h2 style={{ fontSize: '1.45rem', color: '#ffffff', margin: 0 }}>
-              Live Surplus &amp; Partner Locator
-            </h2>
-            <p style={{ fontSize: '0.84rem', opacity: 0.9, marginTop: '0.2rem' }}>
-              Nearby surplus batches available for immediate pickup.
-            </p>
-          </div>
-          <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center' }}>
-            <select
-              value={selectedHub}
-              onChange={(e) => setSelectedHub(e.target.value)}
-              style={{
-                backgroundColor: 'rgba(255, 255, 255, 0.15)',
-                color: '#ffffff',
-                border: '1px solid rgba(255, 255, 255, 0.3)',
-                borderRadius: 'var(--radius-sm)',
-                padding: '0.45rem 0.75rem',
-                fontSize: '0.84rem',
-                cursor: 'pointer',
-              }}
-            >
-              {MOCK_METRO_HUBS.map((hub) => (
-                <option key={hub.id} value={hub.id} style={{ color: '#0f172a' }}>
-                  {hub.name}
-                </option>
-              ))}
-            </select>
-            <Button
-              size="sm"
-              style={{ backgroundColor: 'var(--color-saffron)', color: '#ffffff', border: 'none' }}
-              onClick={() => setSelectedRadius('5 km')}
-            >
-              Near Me
-            </Button>
-          </div>
-        </div>
-
-        {/* Filter controls */}
-        <div className="geo-controls-strip">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-              Radius:
-            </span>
-            <div className="geo-pills">
-              {['5 km', '10 km', '25 km'].map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  className={`geo-filter-pill ${selectedRadius === r ? 'is-active' : ''}`}
-                  onClick={() => setSelectedRadius(r)}
-                >
-                  {r}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-              Category:
-            </span>
-            <div className="geo-pills">
-              {['ALL', 'Cooked Meals', 'Bakery & Bread', 'Fresh Produce', 'Dairy & Beverages'].map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  className={`geo-filter-pill ${selectedCategory === cat ? 'is-active' : ''}`}
-                  onClick={() => setSelectedCategory(cat)}
-                >
-                  {cat === 'ALL' ? 'All' : cat}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Available Surplus Results */}
-        <div style={{ marginBottom: '1.25rem' }}>
-          <div style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.65rem' }}>
-            Available Batches ({filteredSurplus.length})
-          </div>
-
-          {filteredSurplus.map((item) => (
-            <div key={item.id} className="geo-item-card">
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.15rem' }}>
-                  <strong>{item.title}</strong>
-                  <Badge tone={item.urgency === 'CRITICAL' ? 'terracotta' : 'mint'}>
-                    {item.urgency}
-                  </Badge>
-                </div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                  {item.pickupAddress} • {item.donorName}
-                </div>
-              </div>
-
-              <div>
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>Quantity</div>
-                <div style={{ fontSize: '0.86rem', fontWeight: 600 }}>
-                  {item.quantity} {item.unit}
-                </div>
-              </div>
-
-              <div>
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>Distance</div>
-                <div style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--color-forest)' }}>
-                  {item.distanceKm} km
-                </div>
-              </div>
-
-              <div>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => onNavigate('details', item.id)}
-                >
-                  View Details →
-                </Button>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Verified Community Hubs */}
-        <div>
-          <div style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.65rem' }}>
-            Verified Community Kitchens Nearby
-          </div>
-
-          <div className="grid-3">
-            {foodBanks.map((fb) => (
-              <Card
-                key={fb.id}
-                title={fb.name}
-                subtitle={`${fb.distanceKm} km away • ${fb.turnaroundSla} delivery`}
-                badge={<Badge tone="forest">Active</Badge>}
-                footer={
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => onNavigate('ngo-dashboard')}
-                  >
-                    View Hub →
-                  </Button>
-                }
-              >
-                <div style={{ fontSize: '0.82rem', display: 'grid', gap: '0.3rem' }}>
-                  <div><strong>Capacity:</strong> {fb.capacityKg} kg buffer</div>
-                  <div style={{ color: 'var(--text-secondary)' }}>{fb.address}</div>
-                </div>
-              </Card>
-            ))}
-          </div>
         </div>
       </section>
 

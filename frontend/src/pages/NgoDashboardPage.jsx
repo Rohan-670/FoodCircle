@@ -2,11 +2,13 @@ import React, { useState, useEffect } from 'react';
 import DashboardLayout from '../layouts/DashboardLayout';
 import { Card, Badge, Button } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
+import { MOCK_METRO_HUBS } from '../data/mockData';
 import {
   getDynamicNgoRecommendations,
   addStoredRequest,
   getStoredRequests,
   getStoredDeliveries,
+  getStoredDonations,
   updateStoredDonationStatus,
 } from '../data/store';
 
@@ -15,13 +17,18 @@ export function NgoDashboardPage({ onNavigate }) {
   const ngoOrg = user?.role === 'NGO' && user?.organizationName ? user.organizationName : 'Asha Kiran Food Relief Hub';
   const [section, setSection] = useState('recommended');
   const [recommendations, setRecommendations] = useState([]);
+  const [donations, setDonations] = useState([]);
   const [myRequests, setMyRequests] = useState([]);
   const [deliveries, setDeliveries] = useState([]);
+  const [selectedHub, setSelectedHub] = useState('blr-central');
+  const [selectedRadius, setSelectedRadius] = useState('5 km');
+  const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [feedback, setFeedback] = useState('');
 
   useEffect(() => {
     const sync = () => {
       setRecommendations(getDynamicNgoRecommendations());
+      setDonations(getStoredDonations());
       setMyRequests(getStoredRequests());
       setDeliveries(getStoredDeliveries());
     };
@@ -54,10 +61,18 @@ export function NgoDashboardPage({ onNavigate }) {
     setTimeout(() => setFeedback(''), 4500);
   };
 
+  const filteredSurplus = donations.filter((d) => {
+    if (selectedCategory !== 'ALL' && d.category !== selectedCategory) return false;
+    if (selectedRadius === '5 km' && (d.distanceKm || 0) > 5) return false;
+    if (selectedRadius === '10 km' && (d.distanceKm || 0) > 10) return false;
+    return true;
+  });
+
   const inboundDeliveries = deliveries.filter((d) => d.status !== 'DELIVERY_CONFIRMED');
 
   const sidebarItems = [
     { id: 'recommended', label: 'Matched Batches', count: recommendations.length },
+    { id: 'available', label: 'Available Batches', count: filteredSurplus.length },
     { id: 'accepted', label: 'My Requests', count: myRequests.length },
     { id: 'deliveries', label: 'Incoming Deliveries', count: inboundDeliveries.length },
   ];
@@ -144,6 +159,139 @@ export function NgoDashboardPage({ onNavigate }) {
             );
           })}
         </div>
+      )}
+
+      {section === 'available' && (
+        <section className="geo-locator-shell" style={{ margin: 0 }}>
+          <div className="geo-locator-header">
+            <div>
+              <h2 style={{ fontSize: '1.35rem', color: '#ffffff', margin: 0 }}>
+                Live Surplus Locator
+              </h2>
+              <p style={{ fontSize: '0.84rem', opacity: 0.9, marginTop: '0.2rem' }}>
+                Nearby surplus batches available for immediate pickup.
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center' }}>
+              <select
+                value={selectedHub}
+                onChange={(e) => setSelectedHub(e.target.value)}
+                style={{
+                  backgroundColor: 'rgba(255, 255, 255, 0.15)',
+                  color: '#ffffff',
+                  border: '1px solid rgba(255, 255, 255, 0.3)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: '0.45rem 0.75rem',
+                  fontSize: '0.84rem',
+                  cursor: 'pointer',
+                }}
+              >
+                {MOCK_METRO_HUBS.map((hub) => (
+                  <option key={hub.id} value={hub.id} style={{ color: '#0f172a' }}>
+                    {hub.name}
+                  </option>
+                ))}
+              </select>
+              <Button
+                size="sm"
+                style={{ backgroundColor: 'var(--color-saffron)', color: '#ffffff', border: 'none' }}
+                onClick={() => setSelectedRadius('5 km')}
+              >
+                Near Me
+              </Button>
+            </div>
+          </div>
+
+          <div className="geo-controls-strip">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                Radius:
+              </span>
+              <div className="geo-pills">
+                {['5 km', '10 km', '25 km'].map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    className={`geo-filter-pill ${selectedRadius === r ? 'is-active' : ''}`}
+                    onClick={() => setSelectedRadius(r)}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                Category:
+              </span>
+              <div className="geo-pills">
+                {['ALL', 'Cooked Meals', 'Bakery & Bread', 'Fresh Produce', 'Dairy & Beverages'].map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    className={`geo-filter-pill ${selectedCategory === cat ? 'is-active' : ''}`}
+                    onClick={() => setSelectedCategory(cat)}
+                  >
+                    {cat === 'ALL' ? 'All' : cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.65rem' }}>
+              Available Batches ({filteredSurplus.length})
+            </div>
+
+            {filteredSurplus.length === 0 ? (
+              <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
+                No surplus batches match these filters.
+              </p>
+            ) : (
+              filteredSurplus.map((item) => (
+                <div key={item.id} className="geo-item-card">
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.15rem' }}>
+                      <strong>{item.title}</strong>
+                      <Badge tone={item.urgency === 'CRITICAL' ? 'terracotta' : 'mint'}>
+                        {item.urgency}
+                      </Badge>
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                      {item.pickupAddress} • {item.donorName}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>Quantity</div>
+                    <div style={{ fontSize: '0.86rem', fontWeight: 600 }}>
+                      {item.quantity} {item.unit}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>Distance</div>
+                    <div style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--color-forest)' }}>
+                      {item.distanceKm} km
+                    </div>
+                  </div>
+
+                  <div>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => onNavigate('details', item.id)}
+                    >
+                      View Details →
+                    </Button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </section>
       )}
 
       {section === 'accepted' && (
